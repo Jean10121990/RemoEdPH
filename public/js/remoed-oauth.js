@@ -97,8 +97,8 @@
     '.remoed-oauth{margin:16px 0 8px;text-align:center}' +
     '.remoed-oauth[hidden]{display:none!important}' +
     '.remoed-oauth-title{margin:0 0 10px;font-size:.85rem;font-weight:700;color:#64748b}' +
-    '.remoed-oauth-row{display:flex;flex-direction:column;gap:8px}' +
-    '.remoed-oauth-btn{min-height:44px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;gap:10px}' +
+    '.remoed-oauth-row{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}' +
+    '.remoed-oauth-btn{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;color:#0f172a;display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto}' +
     '.remoed-oauth-mark{width:18px;height:18px;flex:none;display:block}' +
     '.remoed-oauth-btn--google:hover{border-color:#4285f4;background:#eff6ff}' +
     '.remoed-oauth-btn--facebook:hover{border-color:#1877f2;background:#eff6ff}' +
