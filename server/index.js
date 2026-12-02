@@ -724,6 +724,8 @@ adminApiCombined.use(require('./siteContentRoutes').adminRouter);
 adminApiCombined.use(require('./classroomSosRoutes').adminSosRouter);
 adminApiCombined.use('/level-assessments', require('./routes/levelAssessments'));
 adminApiCombined.use('/money-split', require('./moneySplitRoutes'));
+adminApiCombined.use('/payouts', require('./routes/payouts').adminRouter);
+app.use('/api/payouts', noStoreProtectedResponse, require('./routes/payouts').teacherRouter);
 adminApiCombined.use(adminRoutes);
 adminApiCombined.use(adminPortalVideoRoutes);
 app.use('/api/admin/marketing', noStoreProtectedResponse, require('./routes/marketingAi'));

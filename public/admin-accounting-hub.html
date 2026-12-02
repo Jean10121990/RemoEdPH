@@ -30,6 +30,7 @@
 
                 <div class="hub-tabs" role="tablist" aria-label="Accounting Hub sections">
                     <button type="button" class="hub-tab hub-tab--active" role="tab" id="acct-tab-payroll" aria-selected="true" aria-controls="acct-panel-payroll">Payroll Management</button>
+                    <button type="button" class="hub-tab" role="tab" id="acct-tab-payouts" aria-selected="false" aria-controls="acct-panel-payouts">Teacher Payouts</button>
                     <button type="button" class="hub-tab" role="tab" id="acct-tab-admin-payroll" aria-selected="false" aria-controls="acct-panel-admin-payroll">Admin Payroll</button>
                     <button type="button" class="hub-tab" role="tab" id="acct-tab-affiliate-payroll" aria-selected="false" aria-controls="acct-panel-affiliate-payroll">Affiliate Payroll</button>
                     <button type="button" class="hub-tab" role="tab" id="acct-tab-subscriptions" aria-selected="false" aria-controls="acct-panel-subscriptions">Student Subscriptions</button>
@@ -38,6 +39,9 @@
 
                 <div id="acct-panel-payroll" class="hub-panel" role="tabpanel" aria-labelledby="acct-tab-payroll">
                     <iframe id="iframe-acct-payroll" class="hub-iframe" title="Payroll Management"></iframe>
+                </div>
+                <div id="acct-panel-payouts" class="hub-panel" role="tabpanel" aria-labelledby="acct-tab-payouts" hidden>
+                    <iframe id="iframe-acct-payouts" class="hub-iframe" title="Teacher Payouts"></iframe>
                 </div>
                 <div id="acct-panel-admin-payroll" class="hub-panel" role="tabpanel" aria-labelledby="acct-tab-admin-payroll" hidden>
                     <iframe id="iframe-acct-admin-payroll" class="hub-iframe" title="Admin Payroll"></iframe>
@@ -58,6 +62,7 @@
         (function () {
             var IFRAMES = {
                 payroll: { id: 'iframe-acct-payroll', src: '/admin/admin-payroll.html?adminEmbed=1&embedVer=3' },
+                payouts: { id: 'iframe-acct-payouts', src: '/admin/admin-teacher-payouts.html?adminEmbed=1&embedVer=1' },
                 'admin-payroll': { id: 'iframe-acct-admin-payroll', src: '/admin/admin-admin-payroll.html?adminEmbed=1&embedVer=6' },
                 'affiliate-payroll': { id: 'iframe-acct-affiliate-payroll', src: '/admin/admin-affiliate-payroll.html?adminEmbed=1&embedVer=1' },
                 subscriptions: { id: 'iframe-acct-subscriptions', src: '/admin/admin-student-subscriptions.html?adminEmbed=1&embedVer=1' },
@@ -96,6 +101,7 @@
                     var h = '#payroll';
                     if (tab === 'subscriptions') h = '#subscriptions';
                     else if (tab === 'admin-payroll') h = '#admin-payroll';
+                    else if (tab === 'payouts') h = '#payouts';
                     else if (tab === 'affiliate-payroll') h = '#affiliate-payroll';
                     else if (tab === 'money-split') h = '#money-split';
                     if (window.location.hash !== h) {
@@ -115,6 +121,7 @@
                 }
                 var map = [
                     { key: 'payroll', t: 'acct-tab-payroll', p: 'acct-panel-payroll' },
+                    { key: 'payouts', t: 'acct-tab-payouts', p: 'acct-panel-payouts' },
                     { key: 'admin-payroll', t: 'acct-tab-admin-payroll', p: 'acct-panel-admin-payroll' },
                     { key: 'affiliate-payroll', t: 'acct-tab-affiliate-payroll', p: 'acct-panel-affiliate-payroll' },
                     { key: 'subscriptions', t: 'acct-tab-subscriptions', p: 'acct-panel-subscriptions' },
@@ -141,6 +148,7 @@
                     if (el) el.addEventListener('click', function () { showTab(key); });
                 }
                 bindTab('acct-tab-payroll', 'payroll');
+                bindTab('acct-tab-payouts', 'payouts');
                 bindTab('acct-tab-admin-payroll', 'admin-payroll');
                 bindTab('acct-tab-affiliate-payroll', 'affiliate-payroll');
                 bindTab('acct-tab-subscriptions', 'subscriptions');
@@ -150,6 +158,7 @@
                     if (h === '#commissions') showTab('commissions');
                     else if (h === '#subscriptions') showTab('subscriptions');
                     else if (h === '#admin-payroll') showTab('admin-payroll');
+                    else if (h === '#payouts') showTab('payouts');
                     else if (h === '#affiliate-payroll') showTab('affiliate-payroll');
                     else if (h === '#money-split') showTab('money-split');
                     else showTab('payroll');

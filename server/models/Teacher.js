@@ -274,7 +274,27 @@ const teacherSchema = new mongoose.Schema({
     updatedAt: { type: Date, default: Date.now },
     updatedBy: { type: String, default: '' },
   }],
-  
+
+  /**
+   * Preferred payout channel. Full MariBank numbers are encrypted.
+   * API responses return the masked number only.
+   */
+  payoutProfile: {
+    methodType: { type: String, enum: ['MARIBANK', 'WISE'], default: undefined },
+    accountHolderName: { type: String, default: '' },
+    accountNumberEnc: { type: String, default: '' },
+    maskedAccountNumber: { type: String, default: '' },
+    notes: { type: String, default: '' },
+    targetCurrency: { type: String, default: 'PHP' },
+    recipientId: { type: String, default: '' },
+    recipientSummary: { type: String, default: '' },
+    deliveryMethod: { type: String, default: 'BANK_TRANSFER' },
+  },
+  /** Sum of Accounting-released cut-offs not yet withdrawn. */
+  availableBalance: { type: Number, default: 0 },
+  /** Gross PHP reserved by open withdrawal requests. */
+  pendingWithdrawalBalance: { type: Number, default: 0 },
+
   // Payment History
   paymentHistory: [{
     duration: { type: String },

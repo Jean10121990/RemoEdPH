@@ -5165,94 +5165,42 @@ router.get('/payment-history', verifyToken, requireTeacher, async (req, res) => 
 
 /**
  * POST /api/teacher/payroll/withdraw
- * MariBank withdraw for a DISBURSED paymentHistory row (own only).
+ * Teacher withdraw for a released cut-off. Starts as Pending Admin Approval.
  * Body: { paymentId, accountName, accountNumber }
  */
 router.post('/payroll/withdraw', verifyToken, requireTeacher, async (req, res) => {
   try {
-    const {
-      isDisbursed,
-      validateMariBankWithdrawBody,
-      validateWithdrawAmount,
-      sendWithdrawalEmailToAccounting,
-      ALLOWED_BANK,
-    } = require('./services/payrollWithdrawService');
-
     const paymentId = String(req.body.paymentId || req.body.id || '').trim();
-    const validated = validateMariBankWithdrawBody(req.body);
-    if (!validated.ok) {
-      return res.status(400).json({ success: false, message: validated.message });
-    }
-    if (!paymentId || !mongoose.isValidObjectId(paymentId)) {
-      return res.status(400).json({ success: false, message: 'paymentId is required' });
-    }
-
-    const teacherId = req.user.teacherId;
-    const teacher = await Teacher.findOne({ teacherId });
-    if (!teacher) {
-      return res.status(404).json({ success: false, message: 'Teacher not found' });
-    }
-    const payment = teacher.paymentHistory.id(paymentId);
-    if (!payment) {
-      return res.status(404).json({ success: false, message: 'Payment record not found' });
-    }
-    if (!isDisbursed(payment.status)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Funds are not available for withdrawal or have already been requested.',
-      });
-    }
-    const amountCheck = validateWithdrawAmount(payment.amount);
-    if (!amountCheck.ok) {
-      return res.status(400).json({
-        success: false,
-        code: amountCheck.code,
-        message: amountCheck.message,
-      });
-    }
-
-    const now = new Date();
-    payment.status = 'WITHDRAWAL_REQUESTED';
-    payment.withdrawalRequestedAt = now;
-    payment.paymentMethod = ALLOWED_BANK;
-    payment.payoutReference = {
-      bankName: ALLOWED_BANK,
-      accountName: validated.accountName,
-      maskedAccountNumber: validated.maskedAccountNumber,
-    };
-    await teacher.save();
-
-    const displayName =
-      (teacher.name && String(teacher.name).trim()) ||
-      [teacher.firstName, teacher.lastName].filter(Boolean).join(' ').trim() ||
-      teacher.username ||
-      teacherId;
-
-    await sendWithdrawalEmailToAccounting({
-      roleLabel: 'Teacher',
-      displayName,
-      username: teacher.username || teacherId,
-      email: teacher.email || '',
-      amount: payment.amount,
-      periodLabel: payment.duration || '',
-      bankName: ALLOWED_BANK,
-      accountName: validated.accountName,
-      accountNumber: validated.accountNumber,
+    const { requestWithdraw } = require('./services/teacherPayoutService');
+    const result = await requestWithdraw({
+      teacherId: req.user.teacherId,
+      paymentId,
+      methodType: 'MARIBANK',
+      accountHolderName: req.body.accountName,
+      accountNumber: req.body.accountNumber,
     });
+    if (!result.ok) {
+      return res.status(result.status || 400).json({
+        success: false,
+        code: result.code,
+        message: result.message,
+      });
+    }
 
     try {
       await createNotification(
-        teacherId,
+        req.user.teacherId,
         'salary',
-        `Withdrawal of ₱${Number(payment.amount || 0).toFixed(2)} submitted. Accounting will process your MariBank transfer.`
+        `Withdrawal of ₱${Number(result.request.grossPhpAmount || 0).toFixed(2)} is Pending Admin Approval.`
       );
     } catch (_n) { /* ignore */ }
 
     res.json({
       success: true,
-      message: `Withdrawal request submitted for ${ALLOWED_BANK}. Your funds will be processed shortly.`,
+      message: 'Your withdrawal is Pending Admin Approval. It is not paid until an admin releases it.',
       paymentId,
-      status: payment.status,
+      status: 'PENDING_ADMIN_APPROVAL',
+      request: result.request,
     });
   } catch (error) {
     console.error('Teacher payroll withdraw error:', error);

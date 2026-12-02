@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="js/admin-standalone-redirect.js"></script>
+  <script src="js/admin-embed-init.js"></script>
+  <title>Teacher Payouts - RemoEdPH Admin</title>
+  <style>
+    body { margin: 0; font-family: Segoe UI, Arial, sans-serif; color: #1a365d; background: #f8fafc; }
+    .page { padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 1.25rem; }
+    .muted { color: #64748b; }
+    select, button, textarea { font: inherit; }
+    button { background: #1ca7e7; color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-weight: 700; cursor: pointer; }
+    button.ghost { background: #e2e8f0; color: #0f172a; }
+    button.warn { background: #b91c1c; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border-bottom: 1px solid #e2e8f0; text-align: left; padding: 8px; vertical-align: top; font-size: .85rem; }
+    .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #e0f2fe; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>Teacher payout queue</h1>
+    <p class="muted">Every request starts as Pending Admin Approval. Wise fees are paid by the teacher. MariBank local fee is ₱0.</p>
+    <label>Status <select id="p-status">
+      <option value="PENDING_ADMIN_APPROVAL">Pending Admin Approval</option>
+      <option value="APPROVED_READY_FOR_RELEASE">Approved - Awaiting Release</option>
+      <option value="PROCESSING">Processing</option>
+      <option value="PAID">Paid</option>
+      <option value="REJECTED">Rejected</option>
+      <option value="">All</option>
+    </select></label>
+    <p id="p-msg" class="muted"></p>
+    <div id="p-table"></div>
+  </div>
+  <script src="js/admin-session.js"></script>
+  <script>
+    var LABELS = {
+      PENDING_ADMIN_APPROVAL: 'Pending Admin Approval',
+      APPROVED_READY_FOR_RELEASE: 'Approved - Awaiting Release',
+      PROCESSING: 'Processing',
+      PAID: 'Paid',
+      REJECTED: 'Rejected'
+    };
+    function token() {
+      try {
+        if (window.RemoedAdminSession && RemoedAdminSession.getAuthToken) {
+          var t = RemoedAdminSession.getAuthToken();
+          if (t) return t;
+        }
+      } catch (e) {}
+      return localStorage.getItem('remoed_admin_token') || '';
+    }
+    function esc(value) {
+      return String(value == null ? '' : value).replace(/[&<>"]/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+      });
+    }
+    function peso(n) {
+      return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    async function act(id, action, remarks) {
+      var res = await fetch('/api/admin/payouts/' + id + '/' + action, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminRemarks: remarks || '' })
+      });
+      var body = await res.json().catch(function () { return {}; });
+      if (!res.ok || body.success === false) throw new Error(body.message || 'Request failed');
+    }
+    async function load() {
+      var msg = document.getElementById('p-msg');
+      msg.textContent = '';
+      var status = document.getElementById('p-status').value;
+      var res = await fetch('/api/admin/payouts?status=' + encodeURIComponent(status), {
+        headers: { Authorization: 'Bearer ' + token() }
+      });
+      var body = await res.json().catch(function () { return {}; });
+      if (!res.ok || body.success === false) {
+        msg.textContent = body.message || 'Could not load payouts.';
+        return;
+      }
+      var rows = body.requests || [];
+      document.getElementById('p-table').innerHTML = rows.length ? '<table><tr><th>Teacher</th><th>Amount</th><th>Channel</th><th>Quote</th><th>Status</th><th></th></tr>' +
+        rows.map(function (row) {
+          var quote = row.methodType === 'WISE'
+            ? esc(row.targetCurrency) + ' net ' + esc(row.estimatedNetTargetAmount) + ' · fee ' + peso(row.quotedFeePhp) + ' · rate ' + esc(row.quotedExchangeRate || '—')
+            : 'MariBank PHP · fee ₱0.00 · ' + esc(row.payoutSummary || '');
+          var buttons = row.status === 'PENDING_ADMIN_APPROVAL'
+            ? '<button type="button" data-act="approve" data-id="' + esc(row.id) + '">Approve</button> <button type="button" class="warn" data-act="reject" data-id="' + esc(row.id) + '">Reject</button>'
+            : (row.status === 'APPROVED_READY_FOR_RELEASE' || row.status === 'PROCESSING'
+              ? '<button type="button" data-act="mark-paid" data-id="' + esc(row.id) + '">Mark as Paid</button> <button type="button" class="warn" data-act="reject" data-id="' + esc(row.id) + '">Reject</button>'
+              : '');
+          return '<tr><td>' + esc(row.teacherName || row.username) + '<br><span class="muted">' + esc(row.email) + '</span></td><td>' +
+            peso(row.grossPhpAmount) + '</td><td>' + esc(row.methodType) + '<br>' + esc(row.payoutSummary || '') + '</td><td>' + quote + '</td><td><span class="pill">' +
+            esc(LABELS[row.status] || row.status) + '</span><br>' + esc(row.adminRemarks || '') + '</td><td>' + buttons + '</td></tr>';
+        }).join('') + '</table>' : '<p class="muted">No requests in this filter.</p>';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function (btn) {
+        btn.addEventListener('click', async function () {
+          var action = btn.getAttribute('data-act');
+          var remarks = '';
+          if (action === 'reject') {
+            remarks = window.prompt('Reason for rejecting this withdrawal');
+            if (!remarks) return;
+          }
+          msg.textContent = 'Saving…';
+          try {
+            await act(btn.getAttribute('data-id'), action, remarks);
+            await load();
+          } catch (err) {
+            msg.textContent = err.message;
+          }
+        });
+      });
+    }
+    document.getElementById('p-status').addEventListener('change', load);
+    load();
+  </script>
+</body>
+</html>
