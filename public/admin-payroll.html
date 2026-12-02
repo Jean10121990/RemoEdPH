@@ -323,7 +323,7 @@
                             
                             return `
                                 <tr data-teacher-code="${tid}" data-mongo-id="${mongoId}">
-                                    <td>${teacher.email}</td>
+                                    <td>${teacher.email || teacher.username || teacher.teacherCode || 'Teacher'}</td>
                                     <td>${teacher.completedClasses}</td>
                                     <td>${teacher.studentAbsentClasses || 0}</td>
                                     <td>₱${teacher.rate.toFixed(2)}</td>

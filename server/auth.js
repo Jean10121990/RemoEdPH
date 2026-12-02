@@ -27,6 +27,8 @@ const {
   resetLoginAttempts,
 } = require('./utils/accountLockout');
 const crypto = require('crypto');
+const { generateReferralCode } = require('./utils/referralCode');
+const { availablePortalUsername } = require('./utils/portalUsername');
 const mongoose = require('mongoose');
 const { sendPasswordResetEmail } = require('./emailService');
 const { findActivePassedInvitation, inviteErrorMessage, applicantPayload } = require('./utils/teacherInvitation');
@@ -217,10 +219,9 @@ router.post('/teacher-signup/complete', authRegisterLimiter, async (req, res) =>
     }
 
     const teacherId = email;
-    const username = email;
-    const existingUsername = await Teacher.findOne({ username });
-    if (existingUsername) {
-      return res.status(409).json({ success: false, message: 'Username already exists.' });
+    const username = await availablePortalUsername(Teacher, { firstName, email });
+    if (!username) {
+      return res.status(400).json({ success: false, message: 'A first name or email is required for the username.' });
     }
     const existingTeacherId = await Teacher.findOne({ teacherId });
     if (existingTeacherId) {
@@ -262,6 +263,7 @@ router.post('/teacher-signup/complete', authRegisterLimiter, async (req, res) =>
       lastName,
       fullname,
       email,
+      referralCode: generateReferralCode(),
       contact: contact || undefined,
       address: address || undefined,
       hireDate: now,
@@ -1157,12 +1159,11 @@ router.post('/student-register', authRegisterLimiter, async (req, res) => {
   }
 
   const emailNorm = String(email).trim().toLowerCase();
+  const loginName = await availablePortalUsername(Student, { firstName: safeFirstName, email: emailNorm });
 
   try {
-    // Check if username already exists
-    const existingUsername = await Student.findOne({ username });
-    if (existingUsername) {
-      return res.status(409).json({ success: false, message: 'Username already exists' });
+    if (!loginName) {
+      return res.status(400).json({ success: false, message: 'A first name or email is required for the username.' });
     }
     
     // Only hard-block when this email already has an account (trial links do not expire)
@@ -1208,7 +1209,7 @@ router.post('/student-register', authRegisterLimiter, async (req, res) => {
     
     const hashedPassword = await bcrypt.hash(password, 10);
     const student = new Student({ 
-      username, 
+      username: loginName, 
       email: emailNorm,
       password: hashedPassword,
       firstName: safeFirstName,
@@ -1768,9 +1769,20 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
         (userDoc.teacherId && String(userDoc.teacherId).trim()) ||
         email ||
         uname;
+      const teacherUsername = await availablePortalUsername(Teacher, {
+        firstName: teacherFirst,
+        name: userDoc.name,
+        email: email || uname,
+      });
+      let referralCode = generateReferralCode();
+      for (let i = 0; i < 4; i++) {
+        const taken = await Teacher.findOne({ referralCode }).select('_id').lean();
+        if (!taken) break;
+        referralCode = generateReferralCode();
+      }
       const created = await Teacher.create({
         teacherId,
-        username: uname,
+        username: teacherUsername || uname,
         password: passwordHash,
         email: email || '',
         firstName: teacherFirst,
@@ -1779,6 +1791,7 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
         contact: userDoc.contact || userDoc.phone || '',
         status: sharedName.status === 'pending' || sharedName.status === 'inactive' ? 'active' : sharedName.status,
         hasGeneratedPassword: !!userDoc.hasGeneratedPassword,
+        referralCode,
       });
       createdId = created._id;
     } else if (toRole === 'student') {
@@ -1830,9 +1843,11 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
     console.error('Error changing user role:', err);
     const msg = err && err.message ? String(err.message) : 'Failed to change user role';
     if (err && err.code === 11000) {
+      const field = err.keyPattern ? Object.keys(err.keyPattern)[0] : '';
+      const label = field === 'teacherId' ? 'teacher id' : field || 'username or email';
       return res.status(409).json({
         success: false,
-        message: 'A user with this username or email already exists in the target role.',
+        message: 'A user with this ' + label + ' already exists in the target role.',
       });
     }
     res.status(500).json({ success: false, message: msg });

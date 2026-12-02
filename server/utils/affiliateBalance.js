@@ -3,6 +3,7 @@
 const Referral = require('../models/Referral');
 const AffiliateRecurringLedger = require('../models/AffiliateRecurringLedger');
 
+/** Affiliates may request a payout any day. Teachers and admins stay on the salary cut-off. */
 function nextAffiliatePayoutDate(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila',
@@ -10,12 +11,10 @@ function nextAffiliatePayoutDate(now = new Date()) {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(now);
-  const y = Number(parts.find((p) => p.type === 'year').value);
-  const m = Number(parts.find((p) => p.type === 'month').value);
-  const d = Number(parts.find((p) => p.type === 'day').value);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const target = d <= 15 ? 15 : last;
-  return `${y}-${String(m).padStart(2, '0')}-${String(target).padStart(2, '0')}`;
+  const y = parts.find((p) => p.type === 'year').value;
+  const m = parts.find((p) => p.type === 'month').value;
+  const d = parts.find((p) => p.type === 'day').value;
+  return `${y}-${m}-${d}`;
 }
 
 async function affiliateBalancePhp(affiliate) {

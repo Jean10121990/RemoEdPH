@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { piiContactString } = require('../utils/piiMongoose');
+const { generateReferralCode } = require('../utils/referralCode');
 
 const teacherSchema = new mongoose.Schema({
   /** Stable id for slots/bookings — same as `username` for new accounts; legacy kjb/T* values still supported. */
@@ -260,7 +261,7 @@ const teacherSchema = new mongoose.Schema({
   payoutCred3: { type: Boolean, default: false },
 
   // Referral link code (used for teacher commission tracking)
-  referralCode: { type: String, default: null, unique: true, sparse: true },
+  referralCode: { type: String, default: null },
 
   /**
    * Per bi-monthly cut-off bonus/incentive (Accounting-entered).
@@ -426,6 +427,21 @@ const teacherSchema = new mongoose.Schema({
   toObject: { getters: true },
 });
 
+teacherSchema.pre('validate', function fillReferralCode(next) {
+  if (!String(this.referralCode || '').trim()) {
+    this.referralCode = generateReferralCode();
+  }
+  next();
+});
+
+teacherSchema.index(
+  { referralCode: 1 },
+  {
+    unique: true,
+    name: 'referralCode_1',
+    partialFilterExpression: { referralCode: { $gt: '' } },
+  }
+);
 teacherSchema.index({ email: 1, teacherId: 1 });
 teacherSchema.index({ email: 1, status: 1 });
 teacherSchema.index({ teacherId: 1, status: 1 });

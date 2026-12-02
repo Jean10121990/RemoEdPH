@@ -425,11 +425,8 @@ async function createStudentFromOAuth(req, profile, state) {
     String((trial.childName || '').split(/\s+/).slice(1).join(' ') || '').trim() ||
     'Learner';
 
-  const preferred = String(state.username || '').trim();
-  const base = preferred
-    ? preferred.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 40) || baseUsernameFromEmail(emailNorm, 'student')
-    : baseUsernameFromEmail(emailNorm, 'student');
-  const username = await allocateUsername(Student, base.toLowerCase());
+  const { availablePortalUsername } = require('../utils/portalUsername');
+  const username = await availablePortalUsername(Student, { firstName, email: emailNorm });
 
   const student = new Student({
     username,
@@ -578,6 +575,7 @@ async function createTeacherFromOAuth(profile, state) {
     fullname: [firstName, middleName, lastName].filter(Boolean).join(' '),
     email,
     hireDate: now,
+    referralCode: require('../utils/referralCode').generateReferralCode(),
     authProviders: [
       {
         provider: profile.provider,

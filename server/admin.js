@@ -7,6 +7,7 @@ const Teacher = require('./models/Teacher');
 const Student = require('./models/Student');
 const Admin = require('./models/Admin');
 const LoginLog = require('./models/LoginLog');
+const { availablePortalUsername } = require('./utils/portalUsername');
 const CancellationRequest = require('./models/CancellationRequest');
 const Booking = require('./models/Booking');
 const Notification = require('./models/Notification');
@@ -2618,7 +2619,7 @@ router.post('/affiliates', verifyAdminApiAuth, requireAdmin, async (req, res) =>
       .trim()
       .toLowerCase();
     const phone = String((req.body && req.body.phone) || '').trim();
-    const usernameRaw = String((req.body && req.body.username) || email || '').trim().toLowerCase();
+    const usernameRaw = await availablePortalUsername(Affiliate, { name, email });
     const password = String((req.body && req.body.password) || '');
     const status = String((req.body && req.body.status) || 'pending').toLowerCase();
     const notes = String((req.body && req.body.notes) || '').trim();
@@ -4004,10 +4005,16 @@ function computeSalaryRowFromBookings(weekClasses, teacher, globalRate, startDat
       paymentStatus = 'Paid';
     }
   }
+  const accountEmail = String(teacher.email || '').trim();
+  const username = String(teacher.username || '').trim();
+  const personName = [teacher.firstName, teacher.lastName].filter(Boolean).join(' ').trim() || String(teacher.nickname || '').trim();
+  const accountLabel = accountEmail
+    || (username.includes('@') ? username : '')
+    || (personName && username ? personName + ' (' + username + ')' : personName || username || teacher.teacherId || 'Teacher');
   return {
     teacherId: teacher._id,
     teacherCode: teacher.teacherId,
-    email: teacher.email || (String(teacher.username || '').includes('@') ? teacher.username : ''),
+    email: accountLabel,
     completedClasses,
     studentAbsentClasses,
     teacherAbsentClasses,
@@ -4050,7 +4057,7 @@ router.get('/teachers-weekly-salaries', async (req, res) => {
     const globalRate = settings ? settings.globalRate : 100;
 
     const teachers = await Teacher.find({})
-      .select('teacherId username hourlyRate payoutTierBase payoutCred1 payoutCred2 payoutCred3 paymentHistory periodIncentives')
+      .select('teacherId username email firstName lastName nickname hourlyRate payoutTierBase payoutCred1 payoutCred2 payoutCred3 paymentHistory periodIncentives')
       .lean();
 
     const bookingsInPeriod = await Booking.find({
@@ -6252,16 +6259,17 @@ router.post('/user', async (req, res) => {
     let setupTokenPlain = null;
     
     switch (userType) {
-      case 'teacher':
+      case 'teacher': {
         console.log('Creating teacher account...');
         console.log('Email:', email);
         console.log('FirstName:', firstName);
         console.log('LastName:', lastName);
         console.log('Rate:', rate);
         
-        // Email is the teacher login and the stored teacher id. Do not mint remoedph.001.
-        generatedUsername = String(email || '').trim().toLowerCase();
-        console.log('Teacher login email:', generatedUsername);
+        // teacherId stays the email so bookings keep the same teacher. The login username is the first name.
+        const teacherEmail = String(email || '').trim().toLowerCase();
+        generatedUsername = await availablePortalUsername(Teacher, { firstName, email: teacherEmail });
+        console.log('Teacher login username:', generatedUsername);
         generatedPassword = generateStrongPassword();
         // Do not log passwords (even temporary ones)
         hashedPassword = await bcrypt.hash(generatedPassword, 10);
@@ -6272,9 +6280,8 @@ router.post('/user', async (req, res) => {
           throw new Error('Failed to generate valid username');
         }
 
-        // Use the same string as portal login id (username is already unique on Teacher).
-        const teacherId = String(generatedUsername).trim();
-        console.log('Teacher teacherId (same as username):', teacherId);
+        const teacherId = teacherEmail;
+        console.log('Teacher teacherId (email):', teacherId);
 
         // Check if username already exists
         const existingUsername = await Teacher.findOne({ username: generatedUsername });
@@ -6319,7 +6326,7 @@ router.post('/user', async (req, res) => {
         newUser = new Teacher({
           teacherId: teacherId,
           username: generatedUsername,
-          email: generatedUsername,
+          email: teacherEmail,
           password: hashedPassword,
           firstName: firstName || '',
           lastName: lastName || '',
@@ -6339,10 +6346,11 @@ router.post('/user', async (req, res) => {
           hourlyRate: newUser.hourlyRate
         });
         break;
+      }
       case 'student':
         hashedPassword = await bcrypt.hash(password, 10);
         newUser = new Student({
-          username,
+          username: await availablePortalUsername(Student, { firstName: studentFirstName, email }),
           email,
           password: hashedPassword,
           firstName: studentFirstName || '',
@@ -6387,9 +6395,11 @@ router.post('/user', async (req, res) => {
         const hasPassword = password && String(password).trim().length > 0;
         if (hasPassword) {
           hashedPassword = await bcrypt.hash(String(password).trim(), 12);
+          const adminEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : '';
+          const adminLogin = await availablePortalUsername(Admin, { firstName, email: adminEmail });
           newUser = new Admin({
-            username: String(username).trim(),
-            email: email && String(email).trim() ? String(email).trim().toLowerCase() : null,
+            username: adminLogin || String(username).trim(),
+            email: adminEmail || null,
             adminRole: assignedRole,
             passwordHash: hashedPassword,
             mustSetPassword: false,
@@ -6398,9 +6408,11 @@ router.post('/user', async (req, res) => {
           setupTokenPlain = crypto.randomBytes(32).toString('hex');
           const tokenHash = await bcrypt.hash(setupTokenPlain, 10);
           // Omit password/passwordHash so schema defaults apply; explicit null has caused save issues on some stacks.
+          const adminEmail = email && String(email).trim() ? String(email).trim().toLowerCase() : '';
+          const adminLogin = await availablePortalUsername(Admin, { firstName, email: adminEmail });
           newUser = new Admin({
-            username: String(username).trim(),
-            email: email && String(email).trim() ? String(email).trim().toLowerCase() : null,
+            username: adminLogin || String(username).trim(),
+            email: adminEmail || null,
             adminRole: assignedRole,
             mustSetPassword: true,
             passwordSetupTokenHash: tokenHash,
@@ -6415,11 +6427,13 @@ router.post('/user', async (req, res) => {
         const referralSlug = await allocateAffiliateReferralSlug();
         hashedPassword = await bcrypt.hash(String(password).trim(), 12);
         const requestedStatus = String(req.body.status || 'pending').trim().toLowerCase();
+        const affiliateName = String(req.body.name || '').trim();
+        const affiliateEmail = String(email).trim().toLowerCase();
         newUser = new Affiliate({
-          name: String(req.body.name || '').trim(),
-          email: String(email).trim().toLowerCase(),
+          name: affiliateName,
+          email: affiliateEmail,
           phone: String(req.body.phone || '').trim(),
-          username: String(username).trim().toLowerCase(),
+          username: await availablePortalUsername(Affiliate, { name: affiliateName, email: affiliateEmail }),
           passwordHash: hashedPassword,
           referralSlug,
           notes: String(req.body.notes || '').trim(),
