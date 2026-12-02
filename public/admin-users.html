@@ -89,13 +89,13 @@
                 <div class="remoed-section-title">User Management</div>
                 
                 <div class="tab-buttons">
-                    <button class="tab-btn active" onclick="switchTab('teachers')">👨‍🏫 Teachers</button>
-                    <button class="tab-btn" onclick="switchTab('students')">👨‍🎓 Students</button>
-                    <button class="tab-btn" onclick="switchTab('admins')">👨‍💼 Admins</button>
-                    <button class="tab-btn" onclick="switchTab('affiliates')">Affiliates</button>
+                    <button class="tab-btn active" data-tab="students" onclick="switchTab('students')">👨‍🎓 Students</button>
+                    <button class="tab-btn" data-tab="teachers" onclick="switchTab('teachers')">👨‍🏫 Teachers</button>
+                    <button class="tab-btn" data-tab="affiliates" onclick="switchTab('affiliates')">Affiliates</button>
+                    <button class="tab-btn" data-tab="admins" onclick="switchTab('admins')">👨‍💼 Admins</button>
                 </div>
                 
-                <div id="teachers-tab" class="tab-content">
+                <div id="teachers-tab" class="tab-content" style="display: none;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                         <h3 style="margin: 0; color: #1ca7e7;">Teachers List</h3>
                         <button class="action-btn btn-edit" onclick="addNewUser('teacher')" title="Add Teacher">
@@ -110,6 +110,8 @@
                                 <th style="width:52px;">Profile</th>
                                 <th>Email</th>
                                 <th>Name</th>
+                                <th>Phone</th>
+                                <th>Username</th>
                                 <th>Status</th>
                                 <th>Join Date</th>
                                 <th>Actions</th>
@@ -121,7 +123,7 @@
                     </table>
                 </div>
                 
-                <div id="students-tab" class="tab-content" style="display: none;">
+                <div id="students-tab" class="tab-content">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                         <h3 style="margin: 0; color: #1ca7e7;">Students List</h3>
                         <button class="action-btn btn-edit" onclick="addNewUser('student')" title="Add Student">
@@ -134,9 +136,10 @@
                         <thead>
                             <tr>
                                 <th style="width:52px;">Profile</th>
-                                <th>Username</th>
                                 <th>Email</th>
                                 <th>Name</th>
+                                <th>Phone</th>
+                                <th>Username</th>
                                 <th>Status</th>
                                 <th>Join Date</th>
                                 <th>Actions</th>
@@ -161,8 +164,10 @@
                         <thead>
                             <tr>
                                 <th style="width:52px;">Profile</th>
-                                <th>Username</th>
                                 <th>Email</th>
+                                <th>Name</th>
+                                <th>Phone</th>
+                                <th>Username</th>
                                 <th>Role</th>
                                 <th>Status</th>
                                 <th>Join Date</th>
@@ -317,6 +322,28 @@
                         <label for="affiliate-phone" style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">Phone</label>
                         <input type="text" id="affiliate-phone" name="phone" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box;">
                     </div>
+                    <div style="margin-bottom: 15px;">
+                        <label for="affiliate-status" style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">Status</label>
+                        <select id="affiliate-status" name="status" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box;">
+                            <option value="pending">Pending</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="suspended">Suspended</option>
+                        </select>
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <label for="affiliate-notes" style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">Notes</label>
+                        <textarea id="affiliate-notes" name="notes" rows="2" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box;"></textarea>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:8px; margin-bottom: 15px; font-weight: 600; color: #333;">
+                        <input type="checkbox" id="affiliate-christian" name="christianValuesBackground" value="true" checked />
+                        Christian values background
+                    </label>
+                    <div id="affiliate-link-box" style="display:none; margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: 600; color: #333;">Enroll link</label>
+                        <input type="text" id="affiliate-enroll" readonly style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; background:#f8fafc;">
+                        <small id="affiliate-slug" style="color:#64748b;"></small>
+                    </div>
                 </div>
 
                 <div id="student-fields" style="display: none;">
@@ -467,8 +494,12 @@
             }
 
             loadAdminRoleOptions();
-            // Load initial data
-            loadTeachers();
+            var startTab = 'students';
+            try {
+                var requested = new URLSearchParams(window.location.search).get('tab');
+                if (requested && document.getElementById(requested + '-tab')) startTab = requested;
+            } catch (e) {}
+            switchTab(startTab);
         });
 
         window.__adminRoleNameMap = window.__adminRoleNameMap || {
@@ -500,9 +531,9 @@
         }
 
         function switchTab(tabName) {
-            // Update tab buttons
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
+            });
             
             // Hide all tab contents
             document.querySelectorAll('.tab-content').forEach(content => content.style.display = 'none');
@@ -577,6 +608,7 @@
                         + '<td>' + escUserCell(joined) + '</td>'
                         + '<td style="white-space:nowrap;">'
                         + '<button class="action-btn btn-edit" onclick="editUser(decodeURIComponent(\'' + id + '\'), \'affiliate\')" title="Edit Affiliate"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>'
+                        + '<button class="action-btn btn-role" onclick="changeUserRole(decodeURIComponent(\'' + encodeURIComponent(String(person.username || person.email || '')) + '\'), \'affiliate\', decodeURIComponent(\'' + id + '\'))" title="Change to teacher"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></button>'
                         + '<button class="action-btn btn-suspend" onclick="' + suspendFn + '(decodeURIComponent(\'' + id + '\'), \'affiliate\')" title="' + suspendTitle + '"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">' + suspendIcon + '</svg></button>'
                         + '<button class="action-btn btn-delete" onclick="deleteUser(decodeURIComponent(\'' + id + '\'), \'affiliate\')" title="Delete Affiliate"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6"/></svg></button>'
                         + '</td></tr>';
@@ -595,15 +627,15 @@
                 const tbody = document.getElementById('teachers-tbody');
                 if (response.status === 401 || response.status === 403) {
                     const msg = (raw && raw.error) ? raw.error : 'Unauthorized. Please sign in again.';
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
                     return;
                 }
                 if (!response.ok) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load teachers') + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load teachers') + '</td></tr>';
                     return;
                 }
                 if (!teachers.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #888;">No teachers found</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #888;">No teachers found</td></tr>';
                     return;
                 }
                 
@@ -624,8 +656,10 @@
                                 </svg>
                             </button>
                         </td>
-                        <td>${teacher.email || 'N/A'}</td>
-                        <td>${teacherDisplayName(teacher)}</td>
+                        <td>${escUserCell(teacher.email || 'N/A')}</td>
+                        <td>${escUserCell(teacherDisplayName(teacher))}</td>
+                        <td>${escUserCell(teacher.contact || 'N/A')}</td>
+                        <td>${escUserCell(teacher.username || 'N/A')}</td>
                         <td><span class="status-badge ${teacher.status === 'suspended' ? 'status-inactive' : 'status-active'}">${teacher.status === 'suspended' ? 'Suspended' : 'Active'}</span></td>
                         <td>${teacher.createdAt ? new Date(teacher.createdAt).toLocaleDateString() : 'N/A'}</td>
                         <td>
@@ -671,15 +705,15 @@
                 const tbody = document.getElementById('students-tbody');
                 if (response.status === 401 || response.status === 403) {
                     const msg = (raw && raw.error) ? raw.error : 'Unauthorized. Please sign in again.';
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
                     return;
                 }
                 if (!response.ok) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load students') + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load students') + '</td></tr>';
                     return;
                 }
                 if (!students.length) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #888;">No students found</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #888;">No students found</td></tr>';
                     return;
                 }
 
@@ -704,9 +738,10 @@
                                 </svg>
                             </button>
                         </td>
-                        <td>${student.username}</td>
-                        <td>${student.email || 'N/A'}</td>
-                        <td>${getStudentDisplayName(student)}</td>
+                        <td>${escUserCell(student.email || 'N/A')}</td>
+                        <td>${escUserCell(getStudentDisplayName(student))}</td>
+                        <td>${escUserCell(student.contact || 'N/A')}</td>
+                        <td>${escUserCell(student.username || 'N/A')}</td>
                         <td><span class="status-badge ${student.status === 'suspended' ? 'status-inactive' : 'status-active'}">${student.status === 'suspended' ? 'Suspended' : 'Active'}</span></td>
                         <td>${new Date(student.createdAt).toLocaleDateString()}</td>
                         <td>
@@ -752,15 +787,15 @@
                 const tbody = document.getElementById('admins-tbody');
                 if (response.status === 401 || response.status === 403) {
                     const msg = (raw && raw.error) ? raw.error : 'Unauthorized. Please sign in again.';
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
                     return;
                 }
                 if (!response.ok) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load admins') + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load admins') + '</td></tr>';
                     return;
                 }
                 if (!admins.length) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #888;">No admins found</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #888;">No admins found</td></tr>';
                     return;
                 }
 
@@ -788,8 +823,10 @@
                                 </svg>
                             </button>
                         </td>
-                        <td>${esc(admin.username)}</td>
                         <td>${admin.email ? esc(admin.email) : '<span style="color:#94a3b8;">Not set</span>'}</td>
+                        <td>${esc((((admin.firstName || '') + ' ' + (admin.lastName || '')).trim()) || 'N/A')}</td>
+                        <td>${esc(admin.contactPhone || 'N/A')}</td>
+                        <td>${esc(admin.username)}</td>
                         <td>${esc(roleLabel(admin.adminRole))}</td>
                         <td><span class="status-badge ${admin.status === 'suspended' ? 'status-inactive' : 'status-active'}">${admin.status === 'suspended' ? 'Suspended' : 'Active'}</span></td>
                         <td>${new Date(admin.createdAt).toLocaleDateString()}</td>
@@ -853,6 +890,12 @@
             document.getElementById('student-fields').style.display = userType === 'student' ? 'block' : 'none';
             document.getElementById('affiliate-fields').style.display = userType === 'affiliate' ? 'block' : 'none';
             document.getElementById('affiliate-name').required = userType === 'affiliate';
+            if (userType === 'affiliate') {
+                var linkBoxNew = document.getElementById('affiliate-link-box');
+                if (linkBoxNew) linkBoxNew.style.display = 'none';
+                var statusNew = document.getElementById('affiliate-status');
+                if (statusNew) statusNew.value = 'pending';
+            }
             document.getElementById('admin-only-fields').style.display = userType === 'admin' ? 'block' : 'none';
             document.getElementById('email').required = true;
             document.getElementById('email-label').textContent = userType === 'admin' ? 'Google email *' : 'Email *';
@@ -970,6 +1013,18 @@
                 } else if (userType === 'affiliate') {
                     document.getElementById('affiliate-name').value = user.name || '';
                     document.getElementById('affiliate-phone').value = user.phone || '';
+                    var statusEl = document.getElementById('affiliate-status');
+                    if (statusEl) statusEl.value = user.status || 'pending';
+                    var notesEl = document.getElementById('affiliate-notes');
+                    if (notesEl) notesEl.value = user.notes || '';
+                    var faithEl = document.getElementById('affiliate-christian');
+                    if (faithEl) faithEl.checked = user.christianValuesBackground !== false;
+                    var linkBox = document.getElementById('affiliate-link-box');
+                    var linkEl = document.getElementById('affiliate-enroll');
+                    var slugEl = document.getElementById('affiliate-slug');
+                    if (linkBox) linkBox.style.display = user.enrollLink ? 'block' : 'none';
+                    if (linkEl) linkEl.value = user.enrollLink || '';
+                    if (slugEl) slugEl.textContent = user.referralSlug ? ('Referral code: ' + user.referralSlug) : '';
                 }
                 
                 document.getElementById('user-modal').style.display = 'block';
@@ -1076,6 +1131,12 @@
                 alert('Password must be at least 8 characters');
                 return;
             }
+            if (userData.userType === 'affiliate') {
+                var faithBox = document.getElementById('affiliate-christian');
+                userData.christianValuesBackground = !!(faithBox && faithBox.checked);
+                userData.status = (document.getElementById('affiliate-status') || {}).value || 'pending';
+                userData.notes = (document.getElementById('affiliate-notes') || {}).value || '';
+            }
             if (userData.userType !== 'admin') {
                 delete userData.adminRole;
             }
@@ -1145,7 +1206,13 @@
             
             // Set the new role dropdown to a different role
             const newRoleSelect = document.getElementById('new-role');
-            newRoleSelect.value = currentRole === 'teacher' ? 'admin' : currentRole === 'student' ? 'teacher' : 'teacher';
+            if (currentRole === 'affiliate') {
+                newRoleSelect.innerHTML = '<option value="teacher">Teacher</option>';
+                newRoleSelect.value = 'teacher';
+            } else {
+                newRoleSelect.innerHTML = '<option value="teacher">Teacher</option><option value="student">Student</option><option value="admin">Admin</option>';
+                newRoleSelect.value = currentRole === 'teacher' ? 'admin' : 'teacher';
+            }
             
             document.getElementById('role-modal').style.display = 'block';
         }

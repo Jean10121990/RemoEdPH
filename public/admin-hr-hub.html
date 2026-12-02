@@ -73,12 +73,12 @@
     <script>
         (function () {
             var IFRAMES = {
-                users: { id: 'iframe-hr-users', src: '/admin/admin-users.html?adminEmbed=1&embedVer=12' },
+                users: { id: 'iframe-hr-users', src: '/admin/admin-users.html?adminEmbed=1&embedVer=13' },
                 documents: { id: 'iframe-hr-documents', src: '/admin/admin-hr-documents.html?adminEmbed=1&embedVer=2' },
                 assessments: { id: 'iframe-hr-assessments', src: '/admin/admin-teacher-assessments.html?adminEmbed=1&embedVer=7' },
                 level: { id: 'iframe-hr-level', src: '/admin/admin-level-assessments.html?adminEmbed=1&embedVer=4' },
                 pipeline: { id: 'iframe-hr-pipeline', src: '/admin/admin-teacher-pipeline.html?adminEmbed=1&embedVer=6' },
-                affiliate: { id: 'iframe-hr-affiliate', src: '/admin/admin-affiliate-pipeline.html?adminEmbed=1&embedVer=1' },
+                affiliate: { id: 'iframe-hr-affiliate', src: '/admin/admin-affiliate-pipeline.html?adminEmbed=1&embedVer=2' },
                 training: { id: 'iframe-hr-training', src: '/admin/admin-teacher-training.html?adminEmbed=1&embedVer=8' },
                 schedule: { id: 'iframe-hr-schedule', src: '/admin/admin-teacher-schedule.html?adminEmbed=1&embedVer=11' },
                 attendance: { id: 'iframe-hr-attendance', src: '/admin/admin-attendance-exceptions.html?adminEmbed=1&embedVer=1' }
@@ -107,7 +107,15 @@
                 if (!cfg) return;
                 var el = document.getElementById(cfg.id);
                 if (!el || el.getAttribute('data-loaded')) return;
-                el.src = cfg.src;
+                var src = cfg.src;
+                if (key === 'users') {
+                    try {
+                        if (new URLSearchParams(window.location.search).get('open') === 'affiliates') {
+                            src += '&tab=affiliates';
+                        }
+                    } catch (e) {}
+                }
+                el.src = src;
                 el.setAttribute('data-loaded', '1');
             }
 

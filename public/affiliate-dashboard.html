@@ -102,6 +102,10 @@
       <button type="button" class="logout" id="btn-logout">Sign out</button>
     </div>
     <div id="dash-error" class="error" role="alert"></div>
+    <div id="profile-notice" class="card" style="display:none;border-color:#fcd34d;background:#fffbeb;">
+      <strong>Complete your profile to start teaching and referring.</strong>
+      <p class="muted" style="margin:6px 0 0;">Add your name, email, and phone with HR. A teacher account uses the same notice until the teaching profile is finished.</p>
+    </div>
     <div class="metrics">
       <div class="metric"><h3>Link clicks</h3><div class="big" id="m-clicks">0</div></div>
       <div class="metric"><h3>Active enrolled</h3><div class="big" id="m-active">0</div></div>
@@ -348,6 +352,8 @@
 
           document.getElementById('greet').textContent =
             'Signed in as ' + (data.affiliate && data.affiliate.name ? data.affiliate.name : 'affiliate');
+          var notice = document.getElementById('profile-notice');
+          if (notice) notice.style.display = data.affiliate && data.affiliate.profileComplete ? 'none' : 'block';
           document.getElementById('enroll-link').textContent = data.enrollLink || '—';
           try {
             var kitRes = await fetch('/api/affiliate/kit', { headers: { Authorization: 'Bearer ' + token() } });

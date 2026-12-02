@@ -4268,7 +4268,7 @@ router.post('/payroll/complete', async (req, res) => {
     if (await pendingBlocksComplete(paymentId)) {
       return res.status(400).json({
         success: false,
-        message: 'Approve this withdrawal under Teacher Payouts before marking it paid.',
+        message: 'Approve this withdrawal on Teacher Payouts before marking it paid.',
       });
     }
     payment.status = 'COMPLETED';
@@ -4619,7 +4619,7 @@ router.get('/teachers-list', async (req, res) => {
     // Filter out teachers with null or missing usernames
     const teachers = await Teacher.find({ 
       username: { $exists: true, $ne: null, $ne: '' } 
-    }).select('username email firstName lastName fullname createdAt status teacherId _id');
+    }).select('username email firstName lastName fullname contact createdAt status teacherId _id');
     
     console.log(`Found ${teachers.length} valid teachers`);
     res.json(teachers);
@@ -4632,7 +4632,7 @@ router.get('/teachers-list', async (req, res) => {
 // GET students list
 router.get('/students-list', async (req, res) => {
   try {
-    const students = await Student.find({}).select('username email firstName lastName createdAt status');
+    const students = await Student.find({}).select('username email firstName lastName contact parentName createdAt status');
     res.json(students);
   } catch (error) {
     console.error('Error getting students list:', error);
@@ -6147,6 +6147,13 @@ router.get('/user/:userId', async (req, res) => {
       return res.json(effectivePayoutFields(user));
     }
 
+    if (type === 'affiliate') {
+      const { enrollLinkForSlug } = require('./utils/affiliateReferralSlug');
+      const plain = user.toObject();
+      plain.enrollLink = enrollLinkForSlug(plain.referralSlug, 'https://remoedph.com');
+      return res.json(plain);
+    }
+
     res.json(user);
   } catch (err) {
     console.error('Error fetching user:', err);
@@ -6406,6 +6413,7 @@ router.post('/user', async (req, res) => {
         const { allocateAffiliateReferralSlug } = require('./utils/affiliateReferralSlug');
         const referralSlug = await allocateAffiliateReferralSlug();
         hashedPassword = await bcrypt.hash(String(password).trim(), 12);
+        const requestedStatus = String(req.body.status || 'pending').trim().toLowerCase();
         newUser = new Affiliate({
           name: String(req.body.name || '').trim(),
           email: String(email).trim().toLowerCase(),
@@ -6413,7 +6421,9 @@ router.post('/user', async (req, res) => {
           username: String(username).trim().toLowerCase(),
           passwordHash: hashedPassword,
           referralSlug,
-          status: 'active',
+          notes: String(req.body.notes || '').trim(),
+          christianValuesBackground: req.body.christianValuesBackground !== false && req.body.christianValuesBackground !== 'false',
+          status: ['pending', 'active', 'inactive', 'suspended'].includes(requestedStatus) ? requestedStatus : 'pending',
         });
         break;
       }
@@ -6604,6 +6614,9 @@ router.put('/user/:userId', async (req, res) => {
       payoutCred3,
       name,
       phone,
+      notes,
+      status,
+      christianValuesBackground,
     } = req.body;
 
     if (!userType) {
@@ -6710,6 +6723,14 @@ router.put('/user/:userId', async (req, res) => {
           if (clash) return res.status(400).json({ error: 'That email is already used by another affiliate.' });
         }
         user.email = nextEmail || null;
+      }
+      if (notes !== undefined) user.notes = String(notes || '').trim();
+      if (status !== undefined) {
+        const nextStatus = String(status || '').trim().toLowerCase();
+        if (['pending', 'active', 'inactive', 'suspended'].includes(nextStatus)) user.status = nextStatus;
+      }
+      if (christianValuesBackground !== undefined) {
+        user.christianValuesBackground = christianValuesBackground === true || christianValuesBackground === 'true' || christianValuesBackground === 'on';
       }
     } else if (userType === 'admin' && bodyAdminRolePut) {
       const roleNorm = String(bodyAdminRolePut).trim().toLowerCase();

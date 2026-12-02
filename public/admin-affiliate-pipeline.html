@@ -177,9 +177,11 @@
             bodyEl.innerHTML = '<tr><td colspan="7" class="muted" style="padding: 18px;">Loading applicants...</td></tr>';
             try {
                 var data = await api('/api/admin/teacher-pipeline/applicants?applicantType=affiliate');
-                rows = (data.applicants || []).filter(function (a) { return a.applicantType === 'affiliate'; });
+                rows = (data.applicants || []).filter(function (a) {
+                    return a.applicantType === 'affiliate' && String(a.currentStage || '').toLowerCase() !== 'passed';
+                });
                 if (!rows.length) {
-                    bodyEl.innerHTML = '<tr><td colspan="7" class="muted" style="padding: 18px;">No affiliate applications yet.</td></tr>';
+                    bodyEl.innerHTML = '<tr><td colspan="7" class="muted" style="padding: 18px;">No affiliate applications waiting. Passed affiliates are in User Management.</td></tr>';
                     return;
                 }
                 bodyEl.innerHTML = rows.map(function (a) {

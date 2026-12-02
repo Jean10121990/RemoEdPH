@@ -10,6 +10,7 @@ const {
 const Teacher = require('./models/Teacher');
 const Student = require('./models/Student');
 const Admin = require('./models/Admin');
+const Affiliate = require('./models/Affiliate');
 const Application = require('./models/Application');
 const InvitationToken = require('./models/InvitationToken');
 const AssessmentTrial = require('./models/AssessmentTrial');
@@ -1638,9 +1639,13 @@ router.get('/users', verifyAdminApiAuth, requireAdmin, async (req, res) => {
 router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => {
   try {
     const { username, fromRole, toRole, userId } = req.body;
-    const allowed = ['teacher', 'student', 'admin'];
-    if (!fromRole || !toRole || fromRole === toRole || !allowed.includes(fromRole) || !allowed.includes(toRole)) {
+    const sources = ['teacher', 'student', 'admin', 'affiliate'];
+    const targets = ['teacher', 'student', 'admin'];
+    if (!fromRole || !toRole || fromRole === toRole || !sources.includes(fromRole) || !targets.includes(toRole)) {
       return res.status(400).json({ success: false, message: 'Invalid request' });
+    }
+    if (fromRole === 'affiliate' && toRole !== 'teacher') {
+      return res.status(400).json({ success: false, message: 'An affiliate can be changed to a teacher.' });
     }
     if (!username && !userId) {
       return res.status(400).json({ success: false, message: 'Username or user id is required' });
@@ -1650,6 +1655,7 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
     const modelFor = (role) => {
       if (role === 'teacher') return Teacher;
       if (role === 'student') return Student;
+      if (role === 'affiliate') return Affiliate;
       return Admin;
     };
 
@@ -1677,7 +1683,7 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
           });
           if (doc) return doc;
         }
-        if (Model === Admin || Model === Student) {
+        if (Model === Admin || Model === Student || Model === Affiliate) {
           doc = await Model.findOne({
             $or: [
               { email: c },
@@ -1749,6 +1755,9 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
 
     let createdId = null;
     if (toRole === 'teacher') {
+      const nameParts = String(userDoc.name || '').trim().split(/\s+/).filter(Boolean);
+      const teacherFirst = sharedName.firstName || nameParts[0] || '';
+      const teacherLast = sharedName.lastName || nameParts.slice(1).join(' ');
       const teacherId =
         (userDoc.teacherId && String(userDoc.teacherId).trim()) ||
         email ||
@@ -1758,10 +1767,11 @@ router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => 
         username: uname,
         password: passwordHash,
         email: email || '',
-        firstName: sharedName.firstName,
-        lastName: sharedName.lastName,
-        nickname: userDoc.nickname || sharedName.firstName || uname,
-        status: sharedName.status,
+        firstName: teacherFirst,
+        lastName: teacherLast,
+        nickname: userDoc.nickname || teacherFirst || uname,
+        contact: userDoc.contact || userDoc.phone || '',
+        status: sharedName.status === 'pending' || sharedName.status === 'inactive' ? 'active' : sharedName.status,
         hasGeneratedPassword: !!userDoc.hasGeneratedPassword,
       });
       createdId = created._id;

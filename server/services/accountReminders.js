@@ -108,7 +108,7 @@ function teacherAccountReminders(teacher) {
       reminder(
         'reminder-profile',
         'profile-reminder',
-        'Please complete your profile. Required details are still missing.',
+        'Complete your profile to start teaching and referring.',
         '/teacher-profile.html'
       )
     );

@@ -15,7 +15,7 @@
             'admin-payroll.html': 'admin-accounting-hub.html#payroll',
             'admin-unique-link-commission.html': 'admin-marketing-hub.html',
             'admin-referral-leaderboard.html': 'admin-marketing-hub.html#leaderboard',
-            'admin-affiliates.html': 'admin-marketing-hub.html#affiliates',
+            'admin-affiliates.html': 'admin-hr-hub.html?open=affiliates#users',
             'admin-student-subscriptions.html': 'admin-accounting-hub.html#subscriptions',
             'admin-money-split.html': 'admin-accounting-hub.html#money-split',
             'admin-lessons-library.html': 'admin-qa-hub.html#library',

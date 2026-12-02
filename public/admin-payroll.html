@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="js/admin-standalone-redirect.js"></script>
     <script src="js/admin-embed-init.js"></script>
-    <title>Payroll Management - RemoEdPH Admin</title>
+    <title>Teacher Payouts - RemoEdPH Admin</title>
     <link rel="stylesheet" href="modern-styles.css">
     <link rel="stylesheet" href="css/teacher-sidebar.css?v=app-shell-3">
     <link rel="stylesheet" href="css/portal-chrome-compact.css?v=icon-align-1">
@@ -24,7 +24,23 @@
         <script>if (!window.__ADMIN_EMBED__) { AdminSidebar.render('admin-sidebar-root', 'payroll'); }</script>
         <div class="remoed-content">
             <div class="remoed-section">
-                <div class="remoed-section-title">Bi-weekly Salary Disbursement</div>
+                <div class="remoed-section-title">Teacher Payouts</div>
+                <div id="withdraw-queue" style="margin: 0 0 16px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                    <div style="font-weight: 700; color: #1a365d; margin-bottom: 6px;">Withdrawal requests</div>
+                    <p style="margin: 0 0 8px; color: #64748b; font-size: 0.85rem;">Every request stays pending until you approve it. The teacher pays any Wise transfer or exchange fee. MariBank local fee is ₱0.</p>
+                    <label style="font-size: 0.85rem;">Status
+                        <select id="p-status">
+                            <option value="PENDING_ADMIN_APPROVAL">Pending Admin Approval</option>
+                            <option value="APPROVED_READY_FOR_RELEASE">Approved - Awaiting Release</option>
+                            <option value="PROCESSING">Processing</option>
+                            <option value="PAID">Paid</option>
+                            <option value="REJECTED">Rejected</option>
+                            <option value="">All</option>
+                        </select>
+                    </label>
+                    <p id="p-msg" style="color:#64748b;font-size:0.85rem;"></p>
+                    <div id="p-table" style="overflow:auto;"></div>
+                </div>
                 <div style="margin: 6px 0 14px 0; color: #64748b; font-size: 0.85rem;">
                     Pay periods: <strong>1st–15th</strong> (1st cut-off, salary date the <strong>15th</strong>) and <strong>16th–end of month</strong> (2nd cut-off, salary date the last day).
                 </div>
@@ -736,6 +752,92 @@
                 alert('Error exporting payment history. Please try again.');
             }
         }
+    </script>
+    <script>
+        (function () {
+            var LABELS = {
+                PENDING_ADMIN_APPROVAL: 'Pending Admin Approval',
+                APPROVED_READY_FOR_RELEASE: 'Approved - Awaiting Release',
+                PROCESSING: 'Processing',
+                PAID: 'Paid',
+                REJECTED: 'Rejected'
+            };
+            function token() {
+                try {
+                    if (window.RemoedAdminSession && RemoedAdminSession.getAuthToken) {
+                        var t = RemoedAdminSession.getAuthToken();
+                        if (t) return t;
+                    }
+                } catch (e) {}
+                return localStorage.getItem('remoed_admin_token') || '';
+            }
+            function esc(value) {
+                return String(value == null ? '' : value).replace(/[&<>"]/g, function (ch) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+                });
+            }
+            function peso(n) {
+                return '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            async function act(id, action, remarks) {
+                var res = await fetch('/api/admin/payouts/' + encodeURIComponent(id) + '/' + action, {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ adminRemarks: remarks || '' })
+                });
+                var body = await res.json().catch(function () { return {}; });
+                if (!res.ok || body.success === false) throw new Error(body.message || 'Request failed');
+            }
+            async function loadQueue() {
+                var msg = document.getElementById('p-msg');
+                var box = document.getElementById('p-table');
+                if (!msg || !box) return;
+                msg.textContent = '';
+                var status = document.getElementById('p-status').value;
+                var res = await fetch('/api/admin/payouts?status=' + encodeURIComponent(status), {
+                    credentials: 'include',
+                    headers: { Authorization: 'Bearer ' + token() }
+                });
+                var body = await res.json().catch(function () { return {}; });
+                if (!res.ok || body.success === false) {
+                    msg.textContent = body.message || 'Could not load withdrawal requests.';
+                    return;
+                }
+                var rows = body.requests || [];
+                box.innerHTML = rows.length ? '<table style="width:100%;border-collapse:collapse;background:#fff;font-size:0.85rem;"><tr><th style="text-align:left;padding:8px;">Teacher</th><th style="text-align:left;padding:8px;">Amount</th><th style="text-align:left;padding:8px;">Channel</th><th style="text-align:left;padding:8px;">Status</th><th></th></tr>' +
+                    rows.map(function (row) {
+                        var buttons = row.status === 'PENDING_ADMIN_APPROVAL'
+                            ? '<button type="button" data-act="approve" data-id="' + esc(row.id) + '">Approve</button> <button type="button" data-act="reject" data-id="' + esc(row.id) + '">Reject</button>'
+                            : ((row.status === 'APPROVED_READY_FOR_RELEASE' || row.status === 'PROCESSING')
+                                ? '<button type="button" data-act="mark-paid" data-id="' + esc(row.id) + '">Mark as Paid</button> <button type="button" data-act="reject" data-id="' + esc(row.id) + '">Reject</button>'
+                                : '');
+                        return '<tr><td style="padding:8px;border-top:1px solid #e2e8f0;">' + esc(row.teacherName || row.username) + '<br><span style="color:#64748b;">' + esc(row.email) + '</span></td><td style="padding:8px;border-top:1px solid #e2e8f0;">' +
+                            peso(row.grossPhpAmount) + '</td><td style="padding:8px;border-top:1px solid #e2e8f0;">' + esc(row.methodType) + '<br>' + esc(row.payoutSummary || '') + '</td><td style="padding:8px;border-top:1px solid #e2e8f0;">' +
+                            esc(LABELS[row.status] || row.status) + '</td><td style="padding:8px;border-top:1px solid #e2e8f0;">' + buttons + '</td></tr>';
+                    }).join('') + '</table>' : '<p style="color:#64748b;margin:0;">No requests in this filter.</p>';
+                Array.prototype.forEach.call(box.querySelectorAll('[data-act]'), function (btn) {
+                    btn.addEventListener('click', async function () {
+                        var action = btn.getAttribute('data-act');
+                        var remarks = '';
+                        if (action === 'reject') {
+                            remarks = window.prompt('Reason for rejecting this withdrawal');
+                            if (!remarks) return;
+                        }
+                        msg.textContent = 'Saving…';
+                        try {
+                            await act(btn.getAttribute('data-id'), action, remarks);
+                            await loadQueue();
+                        } catch (err) {
+                            msg.textContent = err.message;
+                        }
+                    });
+                });
+            }
+            var statusSel = document.getElementById('p-status');
+            if (statusSel) statusSel.addEventListener('change', loadQueue);
+            loadQueue();
+        })();
     </script>
 <script src="/js/currency-converter.js?v=fx-live-1" defer></script>
 </body>

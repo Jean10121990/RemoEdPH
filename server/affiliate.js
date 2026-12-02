@@ -351,7 +351,9 @@ router.get('/dashboard', verifyToken, requireAffiliate, async (req, res) => {
       affiliate: {
         name: affiliate.name,
         email: affiliate.email,
+        phone: affiliate.phone || '',
         referralSlug: slug,
+        profileComplete: !!(String(affiliate.name || '').trim() && String(affiliate.email || '').trim() && String(affiliate.phone || '').trim()),
       },
       enrollLink: enrollLinkForSlug(slug, 'https://remoedph.com'),
       metrics: {

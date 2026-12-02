@@ -384,97 +384,30 @@
         return true;
       }
 
+      function scenePhotoName(scene) {
+        if (scene === 'heroes') return heroKind();
+        return scene || 'general';
+      }
+
       function drawScene(ctx, scene, height) {
-        if (scene === 'heroes' && heroKind() === 'bonifacio') {
-          var photo = ensureScenePhoto('bonifacio');
-          if (drawCover(ctx, photo, 1080, height)) {
-            var shade = ctx.createLinearGradient(0, 0, 0, 260);
-            shade.addColorStop(0, 'rgba(16, 28, 44, 0.42)');
-            shade.addColorStop(1, 'rgba(16, 28, 44, 0)');
-            ctx.fillStyle = shade;
-            ctx.fillRect(0, 0, 700, 260);
-            return;
-          }
-        }
-        if (scene === 'heroes') {
+        var name = scenePhotoName(scene);
+        var photo = ensureScenePhoto(name);
+        var covered = drawCover(ctx, photo, 1080, height);
+        if (!covered && name !== 'general') covered = drawCover(ctx, ensureScenePhoto('general'), 1080, height);
+        if (!covered && name !== 'bonifacio') covered = drawCover(ctx, ensureScenePhoto('bonifacio'), 1080, height);
+        if (!covered) {
           var sky = ctx.createLinearGradient(0, 0, 0, height);
-          sky.addColorStop(0, '#16325c');
-          sky.addColorStop(0.42, '#e7a23a');
-          sky.addColorStop(0.72, '#f3d48a');
-          sky.addColorStop(1, '#6e2e2a');
+          sky.addColorStop(0, '#1e3a5f');
+          sky.addColorStop(0.45, '#c4a574');
+          sky.addColorStop(1, '#3f6212');
           ctx.fillStyle = sky;
           ctx.fillRect(0, 0, 1080, height);
-          ctx.fillStyle = 'rgba(255, 214, 120, 0.35)';
-          ctx.beginPath();
-          ctx.arc(180, height - 210, 90, 0, Math.PI * 2);
-          ctx.fill();
-          var kind = heroKind();
-          if (kind === 'independence') drawPhFlag(ctx, 560, 210, 440, 276);
-          else drawPhFlag(ctx, 700, 150, 300, 188);
-          ctx.fillStyle = '#1f6b3a';
-          ctx.beginPath();
-          ctx.ellipse(540, height - 20, 760, 150, 0, Math.PI, 0);
-          ctx.fill();
-          ctx.fillStyle = '#174f2c';
-          ctx.beginPath();
-          ctx.ellipse(240, height - 10, 280, 70, 0, Math.PI, 0);
-          ctx.fill();
-          if (kind === 'rizal') drawRizal(ctx, 360, height - 150, 2.05);
-          else if (kind === 'valor') drawValor(ctx, 360, height - 150, 2.05);
-          else if (kind === 'independence') drawBonifacio(ctx, 250, height - 145, 1.7);
-          else drawBonifacio(ctx, 340, height - 150, 2.05);
-          return;
         }
-        var theme = THEMES[document.getElementById('posterTheme').value] || THEMES.custom;
-        var wash = ctx.createLinearGradient(0, 0, 0, height);
-        wash.addColorStop(0, theme[1]);
-        wash.addColorStop(1, theme[2]);
-        ctx.fillStyle = wash;
-        ctx.fillRect(0, 0, 1080, height);
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        if (scene === 'hearts') {
-          ctx.beginPath();
-          ctx.arc(760, 280, 70, 0, Math.PI * 2);
-          ctx.arc(860, 280, 70, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(690, 310);
-          ctx.lineTo(810, 470);
-          ctx.lineTo(930, 310);
-          ctx.fill();
-        } else if (scene === 'christmas') {
-          ctx.fillStyle = '#14532d';
-          ctx.beginPath();
-          ctx.moveTo(800, 180);
-          ctx.lineTo(680, 520);
-          ctx.lineTo(920, 520);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#fde68a';
-          drawStar(ctx, 800, 160, 28);
-        } else if (scene === 'earth') {
-          ctx.fillStyle = '#166534';
-          ctx.beginPath();
-          ctx.ellipse(820, 420, 120, 40, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#86efac';
-          ctx.beginPath();
-          ctx.ellipse(820, 340, 36, 70, -0.4, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (scene === 'new_year') {
-          drawStar(ctx, 760, 220, 24);
-          drawStar(ctx, 900, 300, 16);
-          drawStar(ctx, 820, 380, 20);
-        } else if (scene === 'children') {
-          ctx.fillStyle = '#fde68a';
-          ctx.beginPath();
-          ctx.arc(780, 260, 48, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fecaca';
-          ctx.beginPath();
-          ctx.arc(900, 320, 36, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        var shade = ctx.createLinearGradient(0, 0, 0, 280);
+        shade.addColorStop(0, 'rgba(16, 28, 44, 0.46)');
+        shade.addColorStop(1, 'rgba(16, 28, 44, 0)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, 740, 300);
       }
 
       function drawPoster() {
@@ -494,9 +427,9 @@
         ctx.fillStyle = '#ffffff';
         ctx.font = '700 72px Segoe UI, Arial, sans-serif';
         var headline = document.getElementById('posterHeadline').value || 'RemoEd';
-        wrapText(ctx, headline, 64, scene === 'heroes' ? 200 : 280, scene === 'heroes' ? 520 : 640, 84, 3);
+        wrapText(ctx, headline, 64, 200, 520, 84, 3);
         ctx.font = '600 32px Segoe UI, Arial, sans-serif';
-        wrapText(ctx, document.getElementById('posterSub').value, 64, scene === 'heroes' ? 480 : 520, 560, 42, 3);
+        wrapText(ctx, document.getElementById('posterSub').value, 64, 480, 560, 42, 3);
         ctx.shadowColor = 'transparent';
         ctx.shadowBlur = 0;
         var mascotName = { remo: 'Remo', ed: 'Ed', sofie: 'Sofie' }[document.getElementById('posterMascot').value] || 'Remo';
