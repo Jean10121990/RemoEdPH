@@ -710,7 +710,10 @@ router.post('/withdraw', async (req, res) => {
     const mongoose = require('mongoose');
     const payoutId = String(req.body.payoutId || req.body.id || '').trim();
     const accountName = String(req.body.accountName || '').trim();
-    const methodType = String(req.body.methodType || req.body.bankName || 'MARIBANK').toUpperCase();
+    const methodType = String(req.body.methodType || req.body.bankName || '').toUpperCase();
+    if (methodType !== 'WISE' && methodType !== 'MARIBANK') {
+      return res.status(400).json({ success: false, message: 'Choose MariBank or Wise.' });
+    }
     const channel = methodType === 'WISE' ? 'Wise' : 'MariBank';
     const qr = parsePayoutQr(req.body.qrCode || req.body.qrDataUrl);
     if (accountName.length < 2) {
@@ -746,17 +749,6 @@ router.post('/withdraw', async (req, res) => {
       });
     }
 
-    const now = new Date();
-    payout.status = 'withdrawal_requested';
-    payout.withdrawalRequestedAt = now;
-    payout.payoutReference = {
-      bankName: channel,
-      accountName: '',
-      maskedAccountNumber: '',
-    };
-    payout.notes = [payout.notes, `Withdrawal requested ${now.toISOString()}`].filter(Boolean).join('\n').slice(0, 2000);
-    await payout.save();
-
     const admin = await Admin.findOne({
       username: new RegExp('^' + username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i'),
     })
@@ -775,15 +767,22 @@ router.post('/withdraw', async (req, res) => {
       qrDataUrl: req.body.qrCode || req.body.qrDataUrl,
     });
     if (!mailed || !mailed.success) {
-      payout.status = 'disbursed';
-      payout.withdrawalRequestedAt = null;
-      payout.payoutReference = { bankName: '', accountName: '', maskedAccountNumber: '' };
-      await payout.save();
       return res.status(502).json({
         success: false,
-        message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
+        message: 'Could not email the payout to support@remoedph.com. Nothing was submitted. Try again.',
       });
     }
+
+    const now = new Date();
+    payout.status = 'withdrawal_requested';
+    payout.withdrawalRequestedAt = now;
+    payout.payoutReference = {
+      bankName: channel,
+      accountName: '',
+      maskedAccountNumber: '',
+    };
+    payout.notes = [payout.notes, `Withdrawal requested ${now.toISOString()}`].filter(Boolean).join('\n').slice(0, 2000);
+    await payout.save();
 
     res.json({
       success: true,

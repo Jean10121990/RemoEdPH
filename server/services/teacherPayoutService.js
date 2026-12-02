@@ -271,13 +271,34 @@ async function requestWithdraw(input) {
     }
   }
 
+  const periodLabel = picked.rows.map((row) => row.duration).filter(Boolean).join(', ');
+  const channelName = methodType === 'WISE' ? 'Wise' : 'MariBank';
+  const mailed = await sendWithdrawalEmailToAccounting({
+    roleLabel: 'Teacher',
+    displayName: displayName(teacher),
+    username: teacher.username || teacherId,
+    email: teacher.email || '',
+    amount: amountCheck.amount,
+    periodLabel,
+    bankName: channelName,
+    accountName,
+    qrDataUrl: input.qrCode || input.qrDataUrl,
+  });
+  if (!mailed || !mailed.success) {
+    return {
+      ok: false,
+      status: 502,
+      message: 'Could not email the payout to support@remoedph.com. Nothing was submitted. Try again.',
+    };
+  }
+
   const now = new Date();
   picked.rows.forEach((row) => {
     row.status = 'WITHDRAWAL_REQUESTED';
     row.withdrawalRequestedAt = now;
-    row.paymentMethod = methodType === 'WISE' ? 'Wise' : 'MariBank';
+    row.paymentMethod = channelName;
     row.payoutReference = {
-      bankName: methodType === 'WISE' ? 'Wise' : 'MariBank',
+      bankName: channelName,
       accountName: '',
       maskedAccountNumber: '',
     };
@@ -296,7 +317,7 @@ async function requestWithdraw(input) {
     status: 'PENDING_ADMIN_APPROVAL',
     releaseWindowNote: RELEASE_NOTE,
     wiseQuoteId: quote ? quote.quoteId : '',
-    payoutSummary: methodType === 'WISE' ? 'Wise' : 'MariBank',
+    payoutSummary: channelName,
   });
   await LedgerTransaction.create({
     teacherId,
@@ -310,36 +331,6 @@ async function requestWithdraw(input) {
   teacher.markModified('paymentHistory');
   await refreshBalances(teacher);
   await teacher.save();
-
-  const periodLabel = picked.rows.map((row) => row.duration).filter(Boolean).join(', ');
-  const mailed = await sendWithdrawalEmailToAccounting({
-    roleLabel: 'Teacher',
-    displayName: displayName(teacher),
-    username: teacher.username || teacherId,
-    email: teacher.email || '',
-    amount: amountCheck.amount,
-    periodLabel,
-    bankName: methodType === 'WISE' ? 'Wise' : 'MariBank',
-    accountName,
-    qrDataUrl: input.qrCode || input.qrDataUrl,
-  });
-  if (!mailed || !mailed.success) {
-    picked.rows.forEach((row) => {
-      row.status = 'DISBURSED';
-      row.withdrawalRequestedAt = null;
-      row.payoutReference = { bankName: '', accountName: '', maskedAccountNumber: '' };
-    });
-    await WithdrawalRequest.deleteOne({ _id: request._id });
-    await LedgerTransaction.deleteOne({ withdrawalId: request._id, type: 'RESERVE' });
-    teacher.markModified('paymentHistory');
-    await refreshBalances(teacher);
-    await teacher.save();
-    return {
-      ok: false,
-      status: 502,
-      message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
-    };
-  }
 
   return {
     ok: true,

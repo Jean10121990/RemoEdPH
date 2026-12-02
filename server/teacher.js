@@ -5182,11 +5182,14 @@ router.post('/payroll/withdraw', verifyToken, requireTeacher, async (req, res) =
   try {
     const paymentId = String(req.body.paymentId || req.body.id || '').trim();
     const { requestWithdraw } = require('./services/teacherPayoutService');
-    const methodType = String(req.body.methodType || req.body.bankName || 'MARIBANK').toUpperCase();
+    const methodType = String(req.body.methodType || req.body.bankName || '').toUpperCase();
+    if (methodType !== 'WISE' && methodType !== 'MARIBANK') {
+      return res.status(400).json({ success: false, message: 'Choose MariBank or Wise.' });
+    }
     const result = await requestWithdraw({
       teacherId: (req.teacher && req.teacher.teacherId) || req.user.teacherId,
       paymentId,
-      methodType: methodType === 'WISE' ? 'WISE' : 'MARIBANK',
+      methodType,
       targetCurrency: req.body.targetCurrency,
       accountHolderName: req.body.accountName || req.body.accountHolderName,
       qrCode: req.body.qrCode || req.body.qrDataUrl,

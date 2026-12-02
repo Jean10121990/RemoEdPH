@@ -4,7 +4,8 @@
  */
 
 const ALLOWED_BANK = 'MariBank';
-const ACCOUNTING_PAYOUT_EMAIL = process.env.ACCOUNTING_PAYOUT_EMAIL || 'support@remoedph.com';
+/** Payout emails always go here. Do not switch this with an env override. */
+const ACCOUNTING_PAYOUT_EMAIL = 'support@remoedph.com';
 const MARIBANK_OPEN_URL = 'https://maribank.ph/c/earnfreemoney?referralCode=KB740303';
 
 /** Minimum single MariBank withdraw; below this, amount rolls to the next cut-off. */

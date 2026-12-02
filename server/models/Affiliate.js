@@ -26,7 +26,8 @@ const affiliateSchema = new mongoose.Schema(
     },
     /** Set after first successful login emails username + password to the affiliate. */
     credentialsEmailedAt: { type: Date, default: null },
-    payoutMethod: { type: String, enum: ['', 'gcash', 'bank'], default: '' },
+    /** Legacy stored values may still be gcash or bank. New withdrawals are MariBank or Wise only. */
+    payoutMethod: { type: String, enum: ['', 'gcash', 'bank', 'maribank', 'wise'], default: '' },
     payoutAccountName: { type: String, default: '' },
     payoutAccountNumber: { type: String, default: '' },
     payoutBankName: { type: String, default: '' },

@@ -432,7 +432,7 @@ router.post('/withdraw', verifyToken, requireAffiliate, async (req, res) => {
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Enter an amount greater than 0' });
     }
-    const channel = method === 'wise' ? 'Wise' : method === 'maribank' ? 'MariBank' : method === 'gcash' ? 'GCash' : method === 'bank' ? 'Bank' : '';
+    const channel = method === 'wise' ? 'Wise' : method === 'maribank' ? 'MariBank' : '';
     if (!channel) {
       return res.status(400).json({ success: false, message: 'Choose MariBank or Wise' });
     }
@@ -453,7 +453,24 @@ router.post('/withdraw', verifyToken, requireAffiliate, async (req, res) => {
       });
     }
     const payoutDate = nextAffiliatePayoutDate();
-    affiliate.payoutMethod = method;
+    const mailed = await sendWithdrawalEmailToAccounting({
+      roleLabel: 'Affiliate',
+      displayName: affiliate.name,
+      username: affiliate.username,
+      email: affiliate.email,
+      amount,
+      periodLabel: payoutDate,
+      bankName: channel,
+      accountName,
+      qrDataUrl: qrCode,
+    });
+    if (!mailed || !mailed.success) {
+      return res.status(502).json({
+        success: false,
+        message: 'Could not email the payout to support@remoedph.com. Nothing was submitted. Try again.',
+      });
+    }
+    affiliate.payoutMethod = '';
     affiliate.payoutAccountName = '';
     affiliate.payoutAccountNumber = '';
     affiliate.payoutBankName = '';
@@ -469,25 +486,6 @@ router.post('/withdraw', verifyToken, requireAffiliate, async (req, res) => {
       payoutDate,
     });
     await affiliate.save();
-    const mailed = await sendWithdrawalEmailToAccounting({
-      roleLabel: 'Affiliate',
-      displayName: affiliate.name,
-      username: affiliate.username,
-      email: affiliate.email,
-      amount,
-      periodLabel: payoutDate,
-      bankName: channel,
-      accountName,
-      qrDataUrl: qrCode,
-    });
-    if (!mailed || !mailed.success) {
-      affiliate.withdrawals.pop();
-      await affiliate.save();
-      return res.status(502).json({
-        success: false,
-        message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
-      });
-    }
     res.json({ success: true, nextPayoutDate: payoutDate, availablePhp: balance.availablePhp - amount });
   } catch (err) {
     console.error('Affiliate withdraw error:', err);
