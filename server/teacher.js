@@ -58,6 +58,7 @@ const {
 const { normalizeId } = require('./utils/normalizeId');
 const { applyBookingFirstSlotOverlay } = require('./utils/bookingFirstSlotOverlay');
 const { decodeBearerUser } = require('./utils/jwtDecodeOptional');
+const { publicTeacherLabel: sharedPublicTeacherLabel } = require('./utils/publicTeacherLabel');
 
 function normRoleClaim(v) {
   return String(v == null ? '' : v).trim().toLowerCase();
@@ -373,23 +374,12 @@ async function findLeanTeacherForPublicProfile(rawKey) {
 }
 
 function displayNameFromTeacherRow(t) {
-  if (!t) return 'Teacher';
-  return (
-    (t.nickname && String(t.nickname).trim()) ||
-    (t.fullname && String(t.fullname).trim()) ||
-    [t.firstName, t.middleName, t.lastName].filter(Boolean).join(' ').trim() ||
-    t.username ||
-    t.teacherId ||
-    'Teacher'
-  );
+  return sharedPublicTeacherLabel(t, 'Teacher');
 }
 
-/** Prefer nickname for any student/public-facing label (falls back to legal name if unset). */
+/** Public and student-facing label: first name only. */
 function publicTeacherLabel(t, fallback = 'Teacher') {
-  if (!t) return fallback;
-  const nick = t.nickname && String(t.nickname).trim();
-  if (nick) return nick;
-  return displayNameFromTeacherRow(t) || fallback;
+  return sharedPublicTeacherLabel(t, fallback);
 }
 
 /** Names the public can see. Uploaded certificate files and saved certification records only. */
@@ -1097,6 +1087,24 @@ async function handleTeacherOpenSlots(req, res) {
       return res.status(400).json({ error: 'No slots selected' });
     }
 
+    const { teacherChecklist, publishedTrainingCourseIds, READINESS_SELECT } = require('./services/teacherReadiness');
+    const readinessTeacher = await Teacher.findOne({
+      $expr: { $eq: [{ $toLower: '$teacherId' }, actualTeacherId] },
+    })
+      .select(READINESS_SELECT)
+      .lean();
+    const checklist = teacherChecklist(readinessTeacher, await publishedTrainingCourseIds());
+    if (!checklist.canOpenSlots) {
+      const missing = [];
+      if (!checklist.profile) missing.push('your profile');
+      if (!checklist.training) missing.push('the training portal');
+      return res.status(403).json({
+        success: false,
+        error: 'Complete ' + missing.join(' and ') + ' before opening slots.',
+        checklist: { profile: checklist.profile, training: checklist.training },
+      });
+    }
+
     // Remove existing OPEN slots for this teacher on these dates/times
     // Note: This only affects TeacherSlot (open slots), not Booking (finished/absent classes)
     const slotConditions = slots.map((s) => ({ teacherId: actualTeacherId, date: s.date, time: s.time }));
@@ -1156,6 +1164,30 @@ async function handleTeacherOpenSlots(req, res) {
 }
 
 router.post('/open-slot', verifyToken, requireTeacher, handleTeacherOpenSlots);
+
+router.get('/slot-readiness', verifyToken, requireTeacher, async (req, res) => {
+  try {
+    if (!req.teacher || !req.teacher.teacherId) {
+      return res.status(401).json({ error: 'Teacher session required.' });
+    }
+    const { teacherChecklist, publishedTrainingCourseIds, READINESS_SELECT } = require('./services/teacherReadiness');
+    const teacherId = normalizeId(req.teacher.teacherId);
+    const teacher = await Teacher.findOne({
+      $expr: { $eq: [{ $toLower: '$teacherId' }, teacherId] },
+    })
+      .select(READINESS_SELECT)
+      .lean();
+    const checklist = teacherChecklist(teacher, await publishedTrainingCourseIds());
+    res.json({
+      profile: checklist.profile,
+      training: checklist.training,
+      canOpenSlots: checklist.canOpenSlots,
+    });
+  } catch (err) {
+    console.error('slot-readiness:', err);
+    res.status(500).json({ error: 'Could not check slot readiness.' });
+  }
+});
 
 // Close specific slots — identity from JWT + req.teacher
 async function handleTeacherCloseSlots(req, res) {
@@ -1303,7 +1335,7 @@ router.get('/slots', async (req, res) => {
           ...slotObj,
           teacherId: bookingKey,
           teacherEmail: bookingKey,
-          teacherName: teacher ? teacher.username : 'Unknown Teacher',
+          teacherName: publicTeacherLabel(teacher, 'Teacher'),
           freeTrialTeacher: isFreeTrialTeacher(teacher),
         };
         
@@ -2424,7 +2456,7 @@ router.get('/booking/by-classroom/:classroomId', verifyToken, async (req, res) =
 
     // Get teacher information
     const teacher = await Teacher.findOne({ teacherId: booking.teacherId });
-    const teacherName = teacher ? `${teacher.firstName} ${teacher.lastName}` : 'Unknown Teacher';
+    const teacherName = publicTeacherLabel(teacher, 'Teacher');
     
     console.log('👨‍🏫 API: Teacher found:', teacher ? 'YES' : 'NO');
 
@@ -7285,7 +7317,7 @@ router.get('/peers', teacherPeerSearchLimiter, verifyToken, requireTeacher, asyn
     }
     
     const peers = await Teacher.find(query)
-      .select('teacherId firstName lastName nickname fullname experience teachingAbilities profilePicture')
+      .select('teacherId firstName lastName nickname fullname experience teachingAbilities profilePicture photo')
       .limit(20);
     
     // Format peer data
@@ -7302,7 +7334,7 @@ router.get('/peers', teacherPeerSearchLimiter, verifyToken, requireTeacher, asyn
         expertise: expertise.length > 0 ? expertise : ['General English'],
         experience: peer.experience || 'Not specified',
         rating: 4.5, // In production, calculate from feedback
-        profilePicture: peer.profilePicture
+        profilePicture: peer.profilePicture || peer.photo || null
       };
     });
     
@@ -7461,7 +7493,7 @@ router.get('/connections', verifyToken, requireTeacher, async (req, res) => {
         expertise: expertise.length > 0 ? expertise : ['General English'],
         experience: teacher.experience || 'Not specified',
         rating: 4.5,
-        profilePicture: teacher.profilePicture
+        profilePicture: teacher.profilePicture || teacher.photo || null
       };
     }));
     
@@ -7509,7 +7541,7 @@ router.get('/connection-requests/pending', verifyToken, requireTeacher, async (r
         experience: teacher.experience || 'Not specified',
         rating: 4.5,
         message: req.message,
-        profilePicture: teacher.profilePicture
+        profilePicture: teacher.profilePicture || teacher.photo || null
       };
     }));
     
@@ -7557,7 +7589,7 @@ router.get('/connection-requests/sent', verifyToken, requireTeacher, async (req,
         experience: teacher.experience || 'Not specified',
         rating: 4.5,
         status: 'pending',
-        profilePicture: teacher.profilePicture
+        profilePicture: teacher.profilePicture || teacher.photo || null
       };
     }));
     

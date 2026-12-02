@@ -1294,7 +1294,7 @@
 <body class="student-portal page-student-book">
     <div class="remoed-main">
         <div id="student-sidebar-root"></div>
-        <script src="js/student-sidebar.js?v=parent-referral-credit"></script>
+        <script src="js/student-sidebar.js?v=adult-mode-1"></script>
         <script src="js/student-page-header.js?v=pop-1"></script>
         <script>
             StudentSidebar.render('student-sidebar-root', 'book');
@@ -1700,6 +1700,12 @@
             d.setDate(d.getDate() - daysToMonday);
             return d;
         }
+
+        function teacherPublicFirst(value) {
+            const raw = String(value || '').trim();
+            if (!raw || raw === 'First available' || raw === 'First available (default)') return raw || 'Teacher';
+            return raw.split(/\s+/)[0];
+        }
         
         // Set sidebar avatar and greeting
         const username = localStorage.getItem('remoedUsername') || 'Student';
@@ -1744,8 +1750,8 @@
         function mapPublicTeacherApiToGlass(t) {
             if (!t || typeof t !== 'object') return null;
             return {
-                displayName: t.displayName,
-                name: t.displayName,
+                displayName: teacherPublicFirst(t.displayName),
+                name: teacherPublicFirst(t.displayName),
                 teacherId: t.teacherId,
                 teacherEmail: t.teacherId,
                 photo: t.photo,
@@ -2318,7 +2324,7 @@
                         if (!utc) return;
                         const { key, local } = toKey(utc, slot.date, slot.time, slot.teacherLocalZone);
                         const tid = normalizeId(slot.teacherEmail || slot.teacherId);
-                        const tname = slot.teacherName || tid;
+                        const tname = teacherPublicFirst(slot.teacherName || tid);
                         const existing = availableSlots.get(key);
                         const sid = slot._id != null ? String(slot._id) : '';
                         if (existing) {
@@ -2899,7 +2905,7 @@
             const overlay = document.getElementById('teacher-profile-glass-overlay');
             const body = document.getElementById('teacher-glass-body');
             if (!overlay || !body || !t) return;
-            const display = t.displayName || t.name || t.teacherId;
+            const display = teacherPublicFirst(t.displayName || t.name || t.teacherId);
             const photo = teacherPhotoUrl(t.photo);
             const rating = t.rating != null ? Number(t.rating).toFixed(1) : '4.9';
             const intro = (t.intro || '').trim() || 'This teacher hasn’t added a bio yet.';
@@ -3025,7 +3031,7 @@
                 glassSelect.addEventListener('click', () => {
                     if (!teacherGlassPending) return;
                     const t = teacherGlassPending;
-                    const display = t.displayName || t.name || t.teacherId;
+                    const display = teacherPublicFirst(t.displayName || t.name || t.teacherId);
                     const bookingKey = normalizeId(t.teacherEmail || t.teacherId);
                     setTeacherTriggerFromSelection(bookingKey, display, t.photo);
                     closeTeacherGlassModal();
@@ -3048,7 +3054,7 @@
             row.innerHTML = '';
             const items = [{ displayName: 'First available', photo: null, bookingKey: '' }].concat(
                 (teachers || []).map((t) => ({
-                    displayName: t.displayName || t.name || normalizeId(t.teacherEmail || t.teacherId),
+                    displayName: teacherPublicFirst(t.displayName || t.name || normalizeId(t.teacherEmail || t.teacherId)),
                     photo: t.photo || null,
                     bookingKey: normalizeId(t.teacherEmail || t.teacherId)
                 }))
@@ -3162,7 +3168,7 @@
                     sel.appendChild(o0);
                     teachers.forEach((t) => {
                         const bookingKey = normalizeId(t.teacherEmail || t.teacherId);
-                        const lab = t.displayName || t.name || bookingKey;
+                        const lab = teacherPublicFirst(t.displayName || t.name || bookingKey);
                         const opt = document.createElement('option');
                         opt.value = bookingKey;
                         opt.textContent = lab;
@@ -3186,7 +3192,7 @@
                 if (customRoot) customRoot.style.display = '';
                 const only = teachers[0];
                 const bookingKey = only ? normalizeId(only.teacherEmail || only.teacherId) : ids[0];
-                const label = only ? only.displayName || only.name || bookingKey : names[bookingKey] || bookingKey;
+                const label = teacherPublicFirst(only ? only.displayName || only.name || bookingKey : names[bookingKey] || bookingKey);
                 const photo = only ? only.photo : null;
                 setTeacherTriggerFromSelection(bookingKey, label, photo);
             } else {
@@ -3214,11 +3220,11 @@
                         if (t) {
                             setTeacherTriggerFromSelection(
                                 normalizeId(t.teacherEmail || t.teacherId),
-                                t.displayName || t.name || preNorm,
+                                teacherPublicFirst(t.displayName || t.name || preNorm),
                                 t.photo
                             );
                         } else {
-                            setTeacherTriggerFromSelection(preNorm, names[preNorm] || preNorm, null);
+                            setTeacherTriggerFromSelection(preNorm, teacherPublicFirst(names[preNorm] || preNorm), null);
                             try {
                                 const res = await fetch(
                                     '/api/teacher/public/profile/' + encodeURIComponent(preNorm)
@@ -3227,7 +3233,7 @@
                                 if (res.ok && pdata.teacher && pdata.teacher.photo) {
                                     setTeacherTriggerFromSelection(
                                         preNorm,
-                                        names[preNorm] || preNorm,
+                                        teacherPublicFirst(names[preNorm] || preNorm),
                                         pdata.teacher.photo
                                     );
                                 }

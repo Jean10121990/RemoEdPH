@@ -1013,7 +1013,7 @@
 <body class="student-portal page-student-class-table">
   <div class="remoed-main">
     <div id="student-sidebar-root"></div>
-    <script src="js/student-sidebar.js?v=parent-referral-credit"></script>
+    <script src="js/student-sidebar.js?v=adult-mode-1"></script>
     <script src="js/student-page-header.js?v=pop-1"></script>
     <script>
       StudentSidebar.render('student-sidebar-root', 'schedule');
@@ -1309,15 +1309,16 @@
     // Prefer nickname / public display name so legal names stay private
     function publicTeacherNameFromBooking(booking) {
       if (!booking) return 'Unknown Teacher';
-      if (booking.teacherName) return booking.teacherName;
       const t = booking.teacherId;
-      if (!t) return 'Unknown Teacher';
-      if (typeof t === 'string') return t;
-      const nick = (t.nickname || t.displayName || t.name || '').trim();
-      if (nick) return nick;
-      const full = `${t.firstName || ''} ${t.lastName || ''}`.trim();
-      if (full) return full;
-      return t.username || 'Unknown Teacher';
+      if (t && typeof t === 'object') {
+        const first = String(t.firstName || '').trim().split(/\s+/)[0];
+        if (first) return first;
+      }
+      const named = booking.teacherName
+        || (t && typeof t === 'object' && (t.nickname || t.displayName || t.name))
+        || (typeof t === 'string' ? t : '');
+      const word = String(named || '').trim().split(/\s+/)[0];
+      return word || 'Unknown Teacher';
     }
 
     function teacherIdFromBooking(booking) {

@@ -4627,13 +4627,27 @@ router.get('/schedule', async (req, res) => {
 // GET teachers list
 router.get('/teachers-list', async (req, res) => {
   try {
-    // Filter out teachers with null or missing usernames
-    const teachers = await Teacher.find({ 
-      username: { $exists: true, $ne: null, $ne: '' } 
-    }).select('username email firstName lastName fullname contact createdAt status teacherId _id');
-    
-    console.log(`Found ${teachers.length} valid teachers`);
-    res.json(teachers);
+    const { teacherChecklist, publishedTrainingCourseIds, READINESS_SELECT } = require('./services/teacherReadiness');
+    const courseIds = await publishedTrainingCourseIds();
+    const teachers = await Teacher.find({
+      username: { $exists: true, $ne: null, $ne: '' }
+    }).select('username email firstName lastName fullname contact createdAt status teacherId _id ' + READINESS_SELECT).lean();
+
+    const rows = teachers.map((teacher) => ({
+      _id: teacher._id,
+      username: teacher.username,
+      email: teacher.email,
+      firstName: teacher.firstName,
+      lastName: teacher.lastName,
+      fullname: teacher.fullname,
+      contact: teacher.contact,
+      createdAt: teacher.createdAt,
+      status: teacher.status,
+      teacherId: teacher.teacherId,
+      checklist: teacherChecklist(teacher, courseIds),
+    }));
+    console.log(`Found ${rows.length} valid teachers`);
+    res.json(rows);
   } catch (error) {
     console.error('Error getting teachers list:', error);
     res.status(500).json({ error: 'Error getting teachers list' });

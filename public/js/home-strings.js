@@ -82,6 +82,8 @@ window.RemoEdHomeStrings = {
     age_34_p: "Listening, first words, and short songs with a teacher who keeps the pace slow.",
     age_56_t: "Ages 5–6",
     age_56_p: "Speaking in short sentences and sounding out simple words, still in a 25-minute live class.",
+    age_preteens_t: "RemoEd Pre-teens",
+    age_preteens_p: "Levels 5–10 for ages 7–12. Live classes for older children. Months and lessons are not open yet.",
     assessment_title: "A free skill check for listening, speaking, pronunciation, and reading",
     assessment_sub: "100% Free • No Credit Card Required • Instant Results",
     assessment_cta: "Take the free 4-minute assessment",

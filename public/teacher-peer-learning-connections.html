@@ -12,6 +12,20 @@
 <link rel="stylesheet" href="css/teacher-sidebar.css?v=app-shell-5">
     <link rel="stylesheet" href="css/global-portal.css">
     <link rel="stylesheet" href="style.css">
+    <style>
+        .page-teacher-peer-learning-connections .connection-avatar {
+            overflow: hidden;
+        }
+        .page-teacher-peer-learning-connections .connection-avatar--photo {
+            background: #eef6ff;
+        }
+        .page-teacher-peer-learning-connections .connection-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+    </style>
     <link rel="stylesheet" href="css/portal-chrome-compact.css?v=icon-align-1">
     <script src="js/user-session.js?v=teacher-keep-1"></script>
     <script src="js/teacher-session-gate.js?v=2"></script>
@@ -75,6 +89,38 @@
     </div>
     
     <script>
+        function escPeerText(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function peerPhotoSrc(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) return s;
+            if (/^https?:\/\//i.test(s)) return s;
+            if (s.charAt(0) === '/' && s.slice(0, 2) !== '//') return s;
+            if (/^(uploads|images)\//i.test(s)) return '/' + s;
+            return '';
+        }
+
+        function peerHeadHtml(person) {
+            const name = String((person && person.name) || 'Teacher');
+            const ch = name.trim().charAt(0).toUpperCase();
+            const initial = /[A-Z0-9]/.test(ch) ? ch : 'T';
+            const photo = peerPhotoSrc(person && person.profilePicture);
+            if (!photo) {
+                return '<div class="connection-avatar" aria-hidden="true">' + initial + '</div>';
+            }
+            return '<div class="connection-avatar connection-avatar--photo" aria-hidden="true">'
+                + '<img src="' + escPeerText(photo) + '" alt="" loading="lazy" '
+                + 'onerror="this.onerror=null;var p=this.parentElement;if(p){p.classList.remove(\'connection-avatar--photo\');p.textContent=\'' + initial + '\';}">'
+                + '</div>';
+        }
+
         // Check authentication
         document.addEventListener('DOMContentLoaded', function() {
             if (!window.RemoedTeacherSession || !RemoedTeacherSession.requireTeacher({ redirect: '/login/' })) {
@@ -176,7 +222,7 @@
                     
                     container.innerHTML = connections.map(conn => `
                         <div class="connection-card">
-                            <div class="connection-avatar">${(conn.name || '').charAt(0).toUpperCase()}</div>
+                            ${peerHeadHtml(conn)}
                             <div class="connection-info">
                                 <h4>${conn.name || 'Unknown'} <span class="status-badge connected">Connected</span></h4>
                                 <p>⭐ ${conn.rating || 'N/A'} | ${conn.experience || 'Not specified'} experience</p>
@@ -257,7 +303,7 @@
                         <div class="connection-request-card">
                             <div class="request-header">
                                 <div class="request-info">
-                                    <div class="connection-avatar">${(req.name || '').charAt(0).toUpperCase()}</div>
+                                    ${peerHeadHtml(req)}
                                     <div>
                                         <h4 style="margin: 0 0 4px 0;">${req.name || 'Unknown'}</h4>
                                         <p style="margin: 0; color: #64748b; font-size: 0.9rem;">⭐ ${req.rating || 'N/A'} | ${req.experience || 'Not specified'} experience</p>
@@ -339,7 +385,7 @@
                     
                     container.innerHTML = sentRequests.map(req => `
                         <div class="connection-card">
-                            <div class="connection-avatar">${(req.name || '').charAt(0).toUpperCase()}</div>
+                            ${peerHeadHtml(req)}
                             <div class="connection-info">
                                 <h4>${req.name || 'Unknown'} <span class="status-badge pending">Pending</span></h4>
                                 <p>⭐ ${req.rating || 'N/A'} | ${req.experience || 'Not specified'} experience</p>

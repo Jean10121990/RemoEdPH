@@ -3048,6 +3048,9 @@ body.page-index .home-credits-ad__offers p {
   body.page-index .home-ages__grid {
     grid-template-columns: 1fr 1fr;
   }
+  body.page-index .home-ages__card--wide {
+    grid-column: 1 / -1;
+  }
 }
 @media (max-width: 768px) {
   body.page-index .home-chat-float:not([hidden]) {

@@ -43,7 +43,8 @@ Rules:
 
 ### Public allowlist (keep open)
 
-- `GET /api/teacher/slots`, `GET /api/teacher/available-teachers`, `/api/teacher/public/*`, `GET /api/teacher/public-profile/:id`, `GET /api/teachers/landing`
+- `GET /api/teacher/slots`, `GET /api/teacher/available-teachers`, `/api/teacher/public/*`, `GET /api/teacher/public-profile/:id`, `GET /api/teachers/landing`. Those public payloads use the teacher's first name only.
+- `POST /api/bookings/save-slot` and `POST /api/teacher/open-slot` (teacher JWT) save slots only after that teacher's profile is complete and every published training course is finished. `GET /api/teacher/slot-readiness` (teacher JWT) returns those two flags for the signed-in teacher. `GET /api/admin/teachers-list` (existing admin HR gate) adds a checklist of profile, training, skills, and personality, without assessment answers.
 - `POST /api/student/book-class` (student JWT) and the equivalent `POST /api/teacher/book-class`
 - `GET /api/admin/growth/social/meta/callback` (rate limited). Facebook redirects here after Marketing Hub connect. Access is the HMAC `state` from `GET /social/meta/start`, not a bearer token. The response is an HTML status page and does not include the Page token.
 - `GET /api/auth/admin-login-path` and the obfuscated admin login page (path hiding is not the access control — 2FA + RBAC are)

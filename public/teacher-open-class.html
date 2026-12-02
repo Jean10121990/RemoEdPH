@@ -56,6 +56,7 @@
           </div>
         </div>
       </div>
+      <p id="slot-readiness-note" hidden style="margin:10px 0 0;padding:10px 12px;border-radius:8px;background:#fff7ed;color:#9a3412;font-size:14px;"></p>
     </div>
 
     <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 16px; border-radius: 12px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.08);">
@@ -597,13 +598,42 @@
     }
 
     // Update button states
+    let slotOpenBlocked = false;
+
     function updateSubmitButton() {
       const openBtn = document.getElementById('open-slots-btn');
       const closeBtn = document.getElementById('close-slots-btn');
       
       // Enable/disable buttons based on selection
-      openBtn.disabled = selectedSlots.size === 0;
+      openBtn.disabled = slotOpenBlocked || selectedSlots.size === 0;
       closeBtn.disabled = selectedSlots.size === 0;
+    }
+
+    async function loadSlotReadiness() {
+      const note = document.getElementById('slot-readiness-note');
+      const openBtn = document.getElementById('open-slots-btn');
+      try {
+        const token = (window.RemoedAuthToken && RemoedAuthToken.getTeacherToken()) || '';
+        const res = await fetch('/api/teacher/slot-readiness', {
+          headers: token ? { Authorization: 'Bearer ' + token } : {},
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.canOpenSlots === false) {
+          slotOpenBlocked = true;
+          const missing = [];
+          if (!data.profile) missing.push('your profile');
+          if (!data.training) missing.push('the training portal');
+          if (!missing.length) missing.push('your profile and the training portal');
+          if (note) {
+            note.hidden = false;
+            note.textContent = 'You can open slots after you complete ' + missing.join(' and ') + '.';
+          }
+          if (openBtn) openBtn.disabled = true;
+        }
+      } catch (e) {
+        console.log('slot readiness', e);
+      }
     }
 
     // Toggle class status (A to F only) for past classes
@@ -1182,6 +1212,10 @@
         }
       }
       teacherId = window.RemoedTeacherSlots.getTeacherIdRobust();
+      if (slotOpenBlocked) {
+        alert('Complete your profile and finish the training portal before opening slots.');
+        return;
+      }
       
       console.log('=== OPEN SELECTED SLOTS DEBUG ===');
       console.log('Selected slots count:', selectedSlots.size);
@@ -1573,6 +1607,7 @@
       
       // Clear selected slots
       selectedSlots.clear();
+      loadSlotReadiness();
       
       // Check if teacher is logged in
       if (!teacherId) {

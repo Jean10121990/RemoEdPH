@@ -190,12 +190,18 @@
             return true;
         }
 
+        function teacherFirstName(value, fallback) {
+            const raw = String(value || '').trim();
+            const word = raw ? raw.split(/\s+/)[0] : '';
+            return word || fallback || 'Teacher';
+        }
+
         function openModal(t) {
             modalTeacher = t;
             const overlay = document.getElementById('teacher-modal-overlay');
             const body = document.getElementById('t-modal-body');
             const bookBtn = document.getElementById('t-modal-book');
-            const display = t.displayName || t.name || t.teacherId;
+            const display = teacherFirstName(t.displayName || t.name, t.teacherId);
             const rating = t.rating != null ? Number(t.rating).toFixed(1) : '4.9';
             const intro = (t.intro || t.bioSnippet || '').trim() || 'This teacher loves helping kids grow in confidence and English skills.';
             const certs = Array.isArray(t.certifications) ? t.certifications : [];
@@ -305,7 +311,7 @@
             const status = document.getElementById('teachers-status');
             const frag = document.createDocumentFragment();
             teachers.forEach((t) => {
-                const display = t.displayName || t.name || t.teacherId;
+                const display = teacherFirstName(t.displayName || t.name, t.teacherId);
                 const rating = t.rating != null ? Number(t.rating).toFixed(1) : '4.9';
                 const bio =
                     t.specialization ||

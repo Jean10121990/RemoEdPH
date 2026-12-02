@@ -17,6 +17,28 @@ const LEGACY_CURRICULUM_LEVELS = [
   'Young Stewards (Age 6)',
 ];
 
+/**
+ * RemoEd Pre-teens, ages 7–12. Library levels only.
+ * No months or lessons are created with these names.
+ */
+const PRETEEN_LEVELS = [
+  'Pre-teens Level 5',
+  'Pre-teens Level 6',
+  'Pre-teens Level 7',
+  'Pre-teens Level 8',
+  'Pre-teens Level 9',
+  'Pre-teens Level 10',
+];
+
+const PRETEEN_LEVEL_META = {
+  'Pre-teens Level 5': { n: 5, age: 7 },
+  'Pre-teens Level 6': { n: 6, age: 8 },
+  'Pre-teens Level 7': { n: 7, age: 9 },
+  'Pre-teens Level 8': { n: 8, age: 10 },
+  'Pre-teens Level 9': { n: 9, age: 11 },
+  'Pre-teens Level 10': { n: 10, age: 12 },
+};
+
 const DEFAULT_CURRICULUM_LEVEL = CURRICULUM_LEVELS[0];
 
 const LEVEL_ORDER = {
@@ -152,8 +174,8 @@ function resolveStudentCurriculumLevel(student) {
  */
 const PRE_LEVEL = 'Pre-Level';
 
-/** Levels a Curriculum document may be created/edited with (growth levels + Pre-Level). */
-const CURRICULUM_DOC_LEVELS = [PRE_LEVEL].concat(CURRICULUM_LEVELS);
+/** Levels a Curriculum document may be created/edited with (growth levels + Pre-Level + Pre-teens). */
+const CURRICULUM_DOC_LEVELS = [PRE_LEVEL].concat(CURRICULUM_LEVELS, PRETEEN_LEVELS);
 
 /** Like normalizeCurriculumLevel, but also accepts Pre-Level / free-trial labels. */
 function normalizeCurriculumDocLevel(raw) {
@@ -168,6 +190,16 @@ function normalizeCurriculumDocLevel(raw) {
   ) {
     return PRE_LEVEL;
   }
+  const preteen = PRETEEN_LEVELS.find((name) => {
+    const meta = PRETEEN_LEVEL_META[name];
+    return (
+      s === name.toLowerCase() ||
+      s === 'level ' + meta.n ||
+      s === 'pre-teens level ' + meta.n ||
+      s === 'preteens level ' + meta.n
+    );
+  });
+  if (preteen) return preteen;
   return normalizeCurriculumLevel(raw);
 }
 
@@ -183,6 +215,8 @@ module.exports = {
   LEVEL_SHORT_NAME,
   CANONICAL_TO_LEGACY,
   PRE_LEVEL,
+  PRETEEN_LEVELS,
+  PRETEEN_LEVEL_META,
   CURRICULUM_DOC_LEVELS,
   normalizeCurriculumDocLevel,
   normalizeCurriculumLevel,

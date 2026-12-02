@@ -53,6 +53,29 @@
         .commitment-meter.is-pass .commitment-pct { color: #047857; }
         .commitment-meter.is-empty .commitment-pct { color: #94a3b8; font-weight: 600; }
         .personality-category-meters { display: grid; gap: 10px; }
+        .page-teacher-professional-development .peer-avatar {
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .page-teacher-professional-development .peer-avatar--photo {
+            background: #eef6ff;
+        }
+        .page-teacher-professional-development .peer-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .page-teacher-professional-development .peer-info {
+            min-width: 0;
+            flex: 1;
+        }
+        .page-teacher-professional-development .peer-info h4,
+        .page-teacher-professional-development .peer-info p {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     </style>
     <script src="js/user-session.js?v=teacher-keep-1"></script>
     <script src="js/teacher-session-gate.js?v=2"></script>
@@ -1933,6 +1956,38 @@
             }
         }
         
+        function escPeerText(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function peerPhotoSrc(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) return s;
+            if (/^https?:\/\//i.test(s)) return s;
+            if (s.charAt(0) === '/' && s.slice(0, 2) !== '//') return s;
+            if (/^(uploads|images)\//i.test(s)) return '/' + s;
+            return '';
+        }
+
+        function peerHeadHtml(person) {
+            const name = String((person && person.name) || 'Teacher');
+            const ch = name.trim().charAt(0).toUpperCase();
+            const initial = /[A-Z0-9]/.test(ch) ? ch : 'T';
+            const photo = peerPhotoSrc(person && person.profilePicture);
+            if (!photo) {
+                return '<div class="peer-avatar" aria-hidden="true">' + initial + '</div>';
+            }
+            return '<div class="peer-avatar peer-avatar--photo" aria-hidden="true">'
+                + '<img src="' + escPeerText(photo) + '" alt="" loading="lazy" '
+                + 'onerror="this.onerror=null;var p=this.parentElement;if(p){p.classList.remove(\'peer-avatar--photo\');p.textContent=\'' + initial + '\';}">'
+                + '</div>';
+        }
+
         function displayPeerTeachers(peers, connectedIds) {
             const grid = document.getElementById('peer-learning-grid');
             if (!grid) return;
@@ -1958,14 +2013,14 @@
                 return `
                 <div class="peer-card" data-peer-id="${peerId.replace(/"/g, '&quot;')}" onclick="viewPeerProfile('${peerId}', event)">
                     <div class="peer-header">
-                        <div class="peer-avatar">${peer.name.charAt(0)}</div>
+                        ${peerHeadHtml(peer)}
                         <div class="peer-info">
-                            <h4>${peer.name}</h4>
-                            <p>⭐ ${peer.rating} | ${peer.experience} experience</p>
+                            <h4>${escPeerText(peer.name)}</h4>
+                            <p>⭐ ${escPeerText(peer.rating)} | ${escPeerText(peer.experience)} experience</p>
                         </div>
                     </div>
                     <div class="peer-expertise">
-                        ${peer.expertise.map(exp => `<span class="expertise-tag">${exp}</span>`).join('')}
+                        ${(peer.expertise || []).map(exp => `<span class="expertise-tag">${escPeerText(exp)}</span>`).join('')}
                     </div>
                     <button class="${btnClass}" style="width: 100%; margin-top: 12px;" onclick="${btnAction}">${btnLabel}</button>
                 </div>

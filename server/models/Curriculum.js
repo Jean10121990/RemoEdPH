@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { CURRICULUM_DOC_LEVELS, LEGACY_CURRICULUM_LEVELS } = require('../config/curriculumLevels');
 
 const curriculumSchema = new mongoose.Schema({
   title: {
@@ -12,17 +13,7 @@ const curriculumSchema = new mongoose.Schema({
   level: {
     type: String,
     required: true,
-    enum: [
-      'Pre-Level',
-      'Little Seeds',
-      'Sprouts',
-      'Saplings',
-      'Young Stewards',
-      'Little Seeds (Age 3)',
-      'Sprouts (Age 4)',
-      'Saplings (Age 5)',
-      'Young Stewards (Age 6)',
-    ],
+    enum: CURRICULUM_DOC_LEVELS.concat(LEGACY_CURRICULUM_LEVELS),
     default: 'Little Seeds',
     index: true
   },

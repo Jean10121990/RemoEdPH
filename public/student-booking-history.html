@@ -19,7 +19,7 @@
 <body  class="student-portal page-student-booking-history">
     <div class="remoed-main">
         <div id="student-sidebar-root"></div>
-        <script src="js/student-sidebar.js?v=parent-referral-credit"></script>
+        <script src="js/student-sidebar.js?v=adult-mode-1"></script>
         <script src="js/student-page-header.js?v=pop-1"></script>
         <script>
             StudentSidebar.render('student-sidebar-root', 'classes');
@@ -388,19 +388,16 @@
         
         // Get teacher name (prefer nickname / public display name for privacy)
         function getTeacherName(booking) {
-            if (booking.teacherName) return booking.teacherName;
-            if (booking.teacher && (booking.teacher.name || booking.teacher.displayName || booking.teacher.nickname)) {
-                return booking.teacher.nickname || booking.teacher.displayName || booking.teacher.name;
+            const t = booking.teacherId && typeof booking.teacherId === 'object' ? booking.teacherId : (booking.teacher || null);
+            if (t && t.firstName) {
+                const first = String(t.firstName).trim().split(/\s+/)[0];
+                if (first) return first;
             }
-            if (booking.teacherId && typeof booking.teacherId === 'object') {
-                const t = booking.teacherId;
-                const nick = (t.nickname || t.displayName || t.name || '').trim();
-                if (nick) return nick;
-                const full = `${t.firstName || ''} ${t.lastName || ''}`.trim();
-                if (full) return full;
-                return t.username || 'Unknown';
-            }
-            return 'Unknown Teacher';
+            const named = booking.teacherName
+                || (t && (t.nickname || t.displayName || t.name || t.username))
+                || '';
+            const word = String(named).trim().split(/\s+/)[0];
+            return word || 'Unknown Teacher';
         }
         
         // Get table actions

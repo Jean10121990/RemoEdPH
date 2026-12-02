@@ -127,7 +127,8 @@
               '• **Level 1 (Little Seeds)** — A–Z phonics, single-word vocabulary, tracing lines, and early environmental awareness (e.g. “Bye-bye screen”, nature appreciation).\n' +
               '• **Level 2 (Sprouts)** — Tracing full letters, simple identity phrases (“I am…”), basic energy saving, and days of the week.\n' +
               '• **Level 3 (Saplings)** — Phonics blending, writing first names, reading short sentences, sorting trash, and anti-bullying awareness.\n' +
-              '• **Level 4 (Young Stewards)** — Action verbs, recycling routines, places and nouns, and deeper reading with CVC words.',
+              '• **Level 4 (Young Stewards)** — Action verbs, recycling routines, places and nouns, and deeper reading with CVC words.\n' +
+              '• **RemoEd Pre-teens (Levels 5–10)** — Ages 7–12. The levels are listed. Months and lessons are not open yet.',
           },
           {
             id: 'lesson-flow',

@@ -1,17 +1,26 @@
 /**
- * Student-facing teacher label — prefers the nickname over the legal name (privacy).
+ * Public teacher label: first name only.
+ * HR and payroll keep the legal name on their own screens.
  */
-function publicTeacherLabel(t, fallback = 'Unknown Teacher') {
-  if (!t) return fallback;
-  const nick = t.nickname && String(t.nickname).trim();
-  if (nick) return nick;
-  return (
-    (t.fullname && String(t.fullname).trim()) ||
-    [t.firstName, t.lastName].filter(Boolean).join(' ').trim() ||
-    t.username ||
-    t.email ||
-    fallback
-  );
+function firstWord(value) {
+  const s = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  return s.split(' ')[0];
 }
 
-module.exports = { publicTeacherLabel };
+function publicTeacherLabel(t, fallback = 'Teacher') {
+  if (!t || typeof t !== 'object') {
+    return firstWord(fallback) || 'Teacher';
+  }
+  const first = firstWord(t.firstName);
+  if (first) return first;
+  const nick = firstWord(t.nickname);
+  if (nick) return nick;
+  const full = firstWord(t.fullname || t.fullName || t.name || t.displayName);
+  if (full) return full;
+  const user = firstWord(t.username);
+  if (user && user.indexOf('@') === -1) return user;
+  return firstWord(fallback) || 'Teacher';
+}
+
+module.exports = { publicTeacherLabel, firstWord };

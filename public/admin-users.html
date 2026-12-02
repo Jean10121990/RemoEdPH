@@ -111,6 +111,7 @@
                                 <th style="width:52px;">Profile</th>
                                 <th>Email</th>
                                 <th>Name</th>
+                                <th>Progress</th>
                                 <th>Phone</th>
                                 <th>Username</th>
                                 <th>Status</th>
@@ -628,15 +629,15 @@
                 const tbody = document.getElementById('teachers-tbody');
                 if (response.status === 401 || response.status === 403) {
                     const msg = (raw && raw.error) ? raw.error : 'Unauthorized. Please sign in again.';
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #e74c3c;">' + msg + '</td></tr>';
                     return;
                 }
                 if (!response.ok) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load teachers') + '</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #e74c3c;">' + ((raw && raw.error) || 'Failed to load teachers') + '</td></tr>';
                     return;
                 }
                 if (!teachers.length) {
-                    tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #888;">No teachers found</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #888;">No teachers found</td></tr>';
                     return;
                 }
                 
@@ -645,6 +646,18 @@
                     if (full) return full;
                     if (teacher.fullname && String(teacher.fullname).trim()) return String(teacher.fullname).trim();
                     return 'N/A';
+                };
+                const teacherProgress = (teacher) => {
+                    const list = teacher.checklist || {};
+                    const row = (ok, label) => {
+                        const color = ok ? '#166534' : '#9a3412';
+                        const mark = ok ? '✓' : '○';
+                        return '<div style="font-size:12px;line-height:1.45;color:' + color + ';white-space:nowrap;">' + mark + ' ' + label + '</div>';
+                    };
+                    return row(!!list.profile, 'Profile')
+                        + row(!!list.training, 'Training portal')
+                        + row(!!list.skills, 'Skills assessment')
+                        + row(!!list.personality, 'Personality assessment');
                 };
 
                 tbody.innerHTML = teachers.map(teacher => `
@@ -659,6 +672,7 @@
                         </td>
                         <td>${escUserCell(teacher.email || 'N/A')}</td>
                         <td>${escUserCell(teacherDisplayName(teacher))}</td>
+                        <td>${teacherProgress(teacher)}</td>
                         <td>${escUserCell(teacher.contact || 'N/A')}</td>
                         <td>${escUserCell(teacher.username || 'N/A')}</td>
                         <td><span class="status-badge ${teacher.status === 'suspended' ? 'status-inactive' : 'status-active'}">${teacher.status === 'suspended' ? 'Suspended' : 'Active'}</span></td>
@@ -693,7 +707,7 @@
                 `).join('');
             } catch (error) {
                 console.error('Error loading teachers:', error);
-                document.getElementById('teachers-tbody').innerHTML = '<tr><td colspan="7" style="text-align: center; color: #e74c3c;">Error loading teachers</td></tr>';
+                document.getElementById('teachers-tbody').innerHTML = '<tr><td colspan="9" style="text-align: center; color: #e74c3c;">Error loading teachers</td></tr>';
             }
         }
 

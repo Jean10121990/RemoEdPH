@@ -227,14 +227,14 @@
         card.style.cssText = 'background:#fff;border-radius:16px;max-width:420px;width:100%;box-sizing:border-box;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.18);max-height:calc(100vh - 32px);overflow-x:hidden;overflow-y:auto;';
         var title = document.createElement('h2');
         title.style.cssText = 'margin:0 0 8px;font-size:1.35rem;';
-        title.textContent = kind === 'setup' ? 'Set a parent PIN' : kind === 'reset' ? 'Set a new parent PIN' : 'Parents mode';
+        title.textContent = kind === 'setup' ? 'Set a parent PIN' : kind === 'reset' ? 'Set a new parent PIN' : 'Adult mode';
         var copy = document.createElement('p');
         copy.style.cssText = 'margin:0 0 12px;line-height:1.4;';
         copy.textContent = kind === 'setup'
-            ? 'Choose a 4-digit PIN. Your child needs this PIN before Parents mode can open. Kids mode does not need a PIN.'
+            ? 'Choose a 4-digit PIN. Your child needs this PIN before Adult mode can open. Kids mode does not need a PIN.'
             : kind === 'reset'
                 ? 'Enter the password you use to log in to this account, then choose a new 4-digit PIN.'
-                : 'Enter the parent PIN to open Parents mode.';
+                : 'Enter the parent PIN to open Adult mode.';
         card.appendChild(title);
         card.appendChild(copy);
         function field(name, label, isPassword) {
@@ -268,7 +268,7 @@
         row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-width:100%;';
         var save = document.createElement('button');
         save.type = 'submit';
-        save.textContent = kind === 'verify' ? 'Open Parents mode' : 'Save PIN';
+        save.textContent = kind === 'verify' ? 'Open Adult mode' : 'Save PIN';
         save.style.cssText = 'box-sizing:border-box;flex:1 1 auto;min-width:0;max-width:100%;background:#1ca7e7;color:#fff;border:none;border-radius:10px;padding:10px 12px;font-weight:800;cursor:pointer;';
         var cancel = document.createElement('button');
         cancel.type = 'button';
@@ -375,7 +375,7 @@
             ensureKidsCss();
             var box = document.createElement('div');
             box.className = 'portal-mode-switch';
-            box.innerHTML = '<span class="portal-mode-kids">Kids</span><button type="button" role="switch" aria-label="Parents mode or Kids mode"><i></i></button><span class="portal-mode-parents">Parents</span>';
+            box.innerHTML = '<span class="portal-mode-kids">Kids</span><button type="button" role="switch" aria-label="Adult mode or Kids mode"><i></i></button><span class="portal-mode-parents">Adult</span>';
             var btn = box.querySelector('button');
             function paint() {
                 var parents = !isKidsMode();
