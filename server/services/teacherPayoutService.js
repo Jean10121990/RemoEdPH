@@ -4,11 +4,9 @@ const mongoose = require('mongoose');
 const Teacher = require('../models/Teacher');
 const WithdrawalRequest = require('../models/WithdrawalRequest');
 const LedgerTransaction = require('../models/LedgerTransaction');
-const { encryptPiiString, decryptPiiString, isPiiEncryptionEnabled } = require('../utils/piiCrypto');
 const {
   isDisbursed,
   isWithdrawRequested,
-  maskAccount,
   validateWithdrawAmount,
   sendWithdrawalEmailToAccounting,
   MIN_WITHDRAW_PHP,
@@ -35,19 +33,33 @@ function availableFromRows(rows) {
   return round2(rows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
 }
 
-function publicProfile(teacher) {
-  const profile = (teacher && teacher.payoutProfile) || {};
-  if (!profile.methodType) return null;
+function blankPayoutProfile() {
   return {
-    methodType: profile.methodType,
-    accountHolderName: profile.accountHolderName || '',
-    maskedAccountNumber: profile.maskedAccountNumber || '',
-    notes: profile.notes || '',
-    targetCurrency: profile.targetCurrency || 'PHP',
-    recipientId: profile.recipientId || '',
-    recipientSummary: profile.recipientSummary || '',
-    deliveryMethod: profile.deliveryMethod || 'BANK_TRANSFER',
+    accountHolderName: '',
+    accountNumberEnc: '',
+    maskedAccountNumber: '',
+    notes: '',
+    targetCurrency: 'PHP',
+    recipientId: '',
+    recipientSummary: '',
+    deliveryMethod: 'BANK_TRANSFER',
+    mariAccountHolderName: '',
+    mariAccountNumberEnc: '',
+    mariMaskedAccountNumber: '',
   };
+}
+
+/** Bank details are entered at withdraw time and emailed. They are not kept on the teacher. */
+function publicProfile() {
+  return null;
+}
+
+async function forgetStoredPayoutDetails(teacherId) {
+  const teacher = await Teacher.findOne({ teacherId });
+  if (!teacher) return;
+  teacher.payoutProfile = blankPayoutProfile();
+  teacher.markModified('payoutProfile');
+  await teacher.save();
 }
 
 function pickRows(rows, amount, paymentId) {
@@ -200,49 +212,14 @@ function displayName(teacher) {
     || teacher.teacherId;
 }
 
-async function saveMethod(teacherId, body) {
+async function saveMethod(teacherId) {
   const teacher = await Teacher.findOne({ teacherId });
   if (!teacher) return { ok: false, status: 404, message: 'Teacher not found.' };
-  const methodType = String(body.methodType || '').trim().toUpperCase();
-  if (methodType !== 'MARIBANK' && methodType !== 'WISE') {
-    return { ok: false, status: 400, message: 'Choose MariBank or Wise.' };
-  }
-  const profile = teacher.payoutProfile || {};
-  profile.methodType = methodType;
-  profile.accountHolderName = String(body.accountHolderName || body.accountName || '').trim().slice(0, 120);
-  profile.notes = String(body.notes || '').trim().slice(0, 300);
-  if (methodType === 'MARIBANK') {
-    const accountNumber = String(body.accountNumber || '').replace(/\s+/g, '');
-    if (profile.accountHolderName.length < 2) {
-      return { ok: false, status: 400, message: 'Account holder name is required.' };
-    }
-    if (accountNumber) {
-      if (accountNumber.length < 6) {
-        return { ok: false, status: 400, message: 'MariBank account number or mobile number is required.' };
-      }
-      profile.accountNumberEnc = isPiiEncryptionEnabled() ? encryptPiiString(accountNumber) : '';
-      profile.maskedAccountNumber = maskAccount(accountNumber);
-    } else if (!profile.maskedAccountNumber) {
-      return { ok: false, status: 400, message: 'MariBank account number or mobile number is required.' };
-    }
-    profile.targetCurrency = 'PHP';
-    profile.deliveryMethod = 'BANK_TRANSFER';
-  } else {
-    const targetCurrency = currencyOk(body.targetCurrency);
-    if (!targetCurrency) return { ok: false, status: 400, message: 'Choose a supported Wise currency.' };
-    profile.targetCurrency = targetCurrency;
-    profile.recipientId = String(body.recipientId || profile.recipientId || '').trim().slice(0, 80);
-    profile.recipientSummary = String(body.recipientSummary || profile.recipientSummary || '').trim().slice(0, 160);
-    profile.deliveryMethod = 'BANK_TRANSFER';
-    if (!profile.recipientSummary && !profile.recipientId) {
-      return { ok: false, status: 400, message: 'Add a Wise recipient id or a short account summary.' };
-    }
-  }
-  teacher.payoutProfile = profile;
+  teacher.payoutProfile = blankPayoutProfile();
   teacher.markModified('payoutProfile');
   await refreshBalances(teacher);
   await teacher.save();
-  return { ok: true, profile: publicProfile(teacher), availableBalance: teacher.availableBalance };
+  return { ok: true, profile: null, availableBalance: teacher.availableBalance };
 }
 
 async function requestWithdraw(input) {
@@ -269,45 +246,35 @@ async function requestWithdraw(input) {
   const picked = pickRows(rows, amountCheck.amount, paymentId);
   if (!picked.ok) return { ok: false, status: 400, message: picked.message };
 
-  const profile = teacher.payoutProfile || {};
   let quote = null;
   let targetCurrency = 'PHP';
   let feePhp = 0;
   let rate = null;
   let net = amountCheck.amount;
   let accountForEmail = '';
-  let accountName = String(input.accountHolderName || input.accountName || profile.accountHolderName || '').trim();
+  let accountName = String(input.accountHolderName || input.accountName || '').trim();
+  let wiseAccountNumber = '';
 
   if (methodType === 'WISE') {
-    targetCurrency = currencyOk(input.targetCurrency || profile.targetCurrency);
+    targetCurrency = currencyOk(input.targetCurrency);
     if (!targetCurrency) return { ok: false, status: 400, message: 'Choose a supported Wise currency.' };
-    if (!profile.recipientId && !profile.recipientSummary && !input.recipientId) {
-      return { ok: false, status: 400, message: 'Save a Wise recipient before withdrawing.' };
+    wiseAccountNumber = String(input.wiseAccountNumber || input.recipientId || '').replace(/\s+/g, '').trim();
+    if (wiseAccountNumber.length < 4) {
+      return { ok: false, status: 400, message: 'Enter the Wise account number for this withdrawal.' };
     }
     const quoted = await wiseQuote(targetCurrency, amountCheck.amount);
-    if (!quoted.ok) return { ok: false, status: quoted.status, message: quoted.message };
-    quote = quoted.quote;
-    feePhp = quote.feePhp;
-    rate = quote.rate;
-    net = quote.netTargetAmount;
+    if (quoted.ok) {
+      quote = quoted.quote;
+      feePhp = quote.feePhp;
+      rate = quote.rate;
+      net = quote.netTargetAmount;
+    }
   } else {
     const rawNumber = String(input.accountNumber || '').replace(/\s+/g, '');
-    if (rawNumber) {
-      if (rawNumber.length < 6 || accountName.length < 2) {
-        return { ok: false, status: 400, message: 'Account holder name and MariBank account number are required.' };
-      }
-      accountForEmail = rawNumber;
-      profile.methodType = 'MARIBANK';
-      profile.accountHolderName = accountName;
-      profile.accountNumberEnc = isPiiEncryptionEnabled() ? encryptPiiString(rawNumber) : '';
-      profile.maskedAccountNumber = maskAccount(rawNumber);
-      profile.targetCurrency = 'PHP';
-    } else if (profile.methodType === 'MARIBANK' && profile.accountNumberEnc) {
-      accountForEmail = decryptPiiString(profile.accountNumberEnc);
-      accountName = accountName || profile.accountHolderName;
-    } else {
-      return { ok: false, status: 400, message: 'Save a MariBank account before withdrawing.' };
+    if (rawNumber.length < 6 || accountName.length < 2) {
+      return { ok: false, status: 400, message: 'Enter the account holder name and MariBank account number for this withdrawal.' };
     }
+    accountForEmail = rawNumber;
   }
 
   const now = new Date();
@@ -317,10 +284,8 @@ async function requestWithdraw(input) {
     row.paymentMethod = methodType === 'WISE' ? 'Wise' : 'MariBank';
     row.payoutReference = {
       bankName: methodType === 'WISE' ? 'Wise' : 'MariBank',
-      accountName: accountName,
-      maskedAccountNumber: methodType === 'WISE'
-        ? (profile.recipientSummary || profile.maskedAccountNumber || '')
-        : (profile.maskedAccountNumber || maskAccount(accountForEmail)),
+      accountName: '',
+      maskedAccountNumber: '',
     };
   });
 
@@ -337,9 +302,7 @@ async function requestWithdraw(input) {
     status: 'PENDING_ADMIN_APPROVAL',
     releaseWindowNote: RELEASE_NOTE,
     wiseQuoteId: quote ? quote.quoteId : '',
-    payoutSummary: methodType === 'WISE'
-      ? (profile.recipientSummary || profile.recipientId || '')
-      : (profile.maskedAccountNumber || maskAccount(accountForEmail)),
+    payoutSummary: methodType === 'WISE' ? 'Wise' : 'MariBank',
   });
   await LedgerTransaction.create({
     teacherId,
@@ -348,7 +311,7 @@ async function requestWithdraw(input) {
     amountPhp: amountCheck.amount,
     note: 'Reserved for admin approval',
   });
-  teacher.payoutProfile = profile;
+  teacher.payoutProfile = blankPayoutProfile();
   teacher.markModified('payoutProfile');
   teacher.markModified('paymentHistory');
   await refreshBalances(teacher);
@@ -371,15 +334,18 @@ async function requestWithdraw(input) {
     try {
       const emailService = require('../emailService');
       const text = [
-        'A Wise withdrawal is pending admin approval.',
+        'A Wise withdrawal was requested on RemoEd PH.',
         'Teacher: ' + displayName(teacher),
         'Username: ' + (teacher.username || teacherId),
+        'Email: ' + (teacher.email || ''),
+        'Period: ' + periodLabel,
         'Gross PHP: ' + amountCheck.amount,
         'Currency: ' + targetCurrency,
-        'Fee PHP: ' + feePhp,
-        'Estimated net: ' + net,
-        'Recipient: ' + (profile.recipientSummary || profile.recipientId || ''),
-        'Do not treat this email as payment.',
+        'Fee PHP: ' + (quote ? feePhp : 'live quote not available'),
+        'Estimated net: ' + (quote ? net : 'support sends the transfer'),
+        'Wise account number: ' + wiseAccountNumber,
+        'Send the transfer, then Mark Completed in Accounting Hub → Payment History.',
+        'This email does not complete the payout.',
       ].join('\n');
       if (typeof emailService.sendRawEmail === 'function') {
         await emailService.sendRawEmail(
@@ -426,6 +392,8 @@ function serializeRequest(row) {
 async function listMine(teacherId) {
   const teacher = await Teacher.findOne({ teacherId });
   if (!teacher) return { ok: false, status: 404, message: 'Teacher not found.' };
+  teacher.payoutProfile = blankPayoutProfile();
+  teacher.markModified('payoutProfile');
   await refreshBalances(teacher);
   await teacher.save();
   const rows = await WithdrawalRequest.find({ teacherId }).sort({ createdAt: -1 }).limit(50).lean();
@@ -589,6 +557,7 @@ module.exports = {
   MIN_WITHDRAW_PHP,
   parseWiseQuote,
   publicProfile,
+  forgetStoredPayoutDetails,
   saveMethod,
   requestWithdraw,
   listMine,

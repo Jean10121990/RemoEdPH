@@ -289,6 +289,9 @@ const teacherSchema = new mongoose.Schema({
     targetCurrency: { type: String, default: 'PHP' },
     recipientId: { type: String, default: '' },
     recipientSummary: { type: String, default: '' },
+    mariAccountHolderName: { type: String, default: '' },
+    mariAccountNumberEnc: { type: String, default: '' },
+    mariMaskedAccountNumber: { type: String, default: '' },
     deliveryMethod: { type: String, default: 'BANK_TRANSFER' },
   },
   /** Sum of Accounting-released cut-offs not yet withdrawn. */

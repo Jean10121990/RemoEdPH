@@ -85,7 +85,8 @@
         (data.estimatedDelivery ? '. Estimated delivery ' + data.estimatedDelivery : '') + '.';
     } catch (err) {
       current.quote = null;
-      box.textContent = err.message;
+      box.textContent = 'No live Wise rate on this server. Submit still sends this ₱' +
+        Number(current.amount || 0).toFixed(2) + ' request to support@remoedph.com.';
     }
   }
 
@@ -93,22 +94,21 @@
     current = { amount: Number(opts.amount) || 0, paymentId: opts.paymentId, quote: null, onSuccess: opts.onSuccess };
     var root = ensureDialog();
     root.style.display = 'flex';
-    var cfg = await api('/api/payouts/config');
+    await api('/api/payouts/config');
     document.getElementById('tp-balance').textContent = 'Available balance: ' + peso(current.amount);
-    document.getElementById('tp-policy').textContent = cfg.releasePolicy;
-    var saved = (cfg.profile && cfg.profile.methodType) || 'MARIBANK';
+    document.getElementById('tp-policy').textContent = 'Choose MariBank or Wise for this withdrawal. Account details are sent to support@remoedph.com and are not saved.';
     document.getElementById('tp-method').innerHTML = '<option value="MARIBANK">MariBank (PHP)</option><option value="WISE">Wise</option>';
-    document.getElementById('tp-method').value = saved;
-    document.getElementById('tp-mari').innerHTML = '<label>Account holder name</label><input id="tp-name" style="width:100%;margin:4px 0 8px;padding:8px;" value="' + esc(cfg.profile && cfg.profile.accountHolderName || '') + '">' +
-      '<label>MariBank account or mobile</label><input id="tp-account" style="width:100%;margin:4px 0 8px;padding:8px;" placeholder="' + esc(cfg.profile && cfg.profile.maskedAccountNumber ? 'Saved ' + cfg.profile.maskedAccountNumber : 'Account number') + '">';
+    document.getElementById('tp-method').value = 'MARIBANK';
+    document.getElementById('tp-mari').innerHTML = '<label>Account holder name</label><input id="tp-name" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">' +
+      '<label>MariBank account or mobile</label><input id="tp-account" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">';
     document.getElementById('tp-wise').innerHTML = '<label>Currency you receive</label><select id="tp-currency" style="width:100%;margin:4px 0 8px;padding:8px;">' +
       CURRENCIES.map(function (code) {
-        var on = cfg.profile && cfg.profile.targetCurrency === code ? ' selected' : '';
-        return '<option value="' + code + '"' + on + '>' + code + '</option>';
-      }).join('') + '</select>';
+        return '<option value="' + code + '"' + (code === 'PHP' ? ' selected' : '') + '>' + code + '</option>';
+      }).join('') + '</select>' +
+      '<label>Wise account number</label><input id="tp-wise-account" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">';
     document.getElementById('tp-msg').textContent = '';
+    document.getElementById('tp-submit').disabled = false;
     paintMethod();
-    if (saved === 'WISE') loadQuote();
     document.getElementById('tp-method').onchange = function () { paintMethod(); loadQuote(); };
     var currency = document.getElementById('tp-currency');
     if (currency) currency.onchange = loadQuote;
@@ -130,15 +130,12 @@
       body.accountNumber = document.getElementById('tp-account').value;
     } else {
       body.targetCurrency = document.getElementById('tp-currency').value;
-      if (!current.quote) {
-        msg.textContent = 'Wait for the Wise quote before submitting.';
-        return;
-      }
+      body.wiseAccountNumber = document.getElementById('tp-wise-account').value;
     }
     try {
       await api('/api/payouts/withdraw', { method: 'POST', body: JSON.stringify(body) });
       msg.style.color = '#166534';
-      msg.textContent = 'This request is now Pending Admin Approval.';
+      msg.textContent = 'Request sent to support@remoedph.com. It stays pending until an admin marks it complete.';
       document.getElementById('tp-submit').disabled = true;
       if (current.onSuccess) current.onSuccess();
       loadBoard();
@@ -151,54 +148,7 @@
   function renderBoard(data) {
     var host = document.getElementById('teacher-payout-root');
     if (!host) return;
-    var profile = data.profile;
-    var method = profile && profile.methodType === 'WISE' ? 'Wise' : 'MariBank';
-    host.innerHTML = '<section class="tps-card">' +
-      '<h3>Payout settings</h3>' +
-      '<p class="tps-note">Choose where released pay should go. Fees come out of your amount. A withdrawal stays pending until an admin approves it.</p>' +
-      '<div class="tps-form">' +
-      '<label>Channel<select id="tps-method"><option value="MARIBANK">MariBank</option><option value="WISE">Wise</option></select></label>' +
-      '<div id="tps-fields"></div>' +
-      '</div>' +
-      '<div class="tps-actions"><button type="button" id="tps-save">Save payout method</button><p id="tps-msg"></p></div>' +
-      '</section>' +
-      '<section class="tps-card"><h3>Withdrawal history</h3><div id="tps-history"></div></section>';
-    document.getElementById('tps-method').value = profile && profile.methodType === 'WISE' ? 'WISE' : 'MARIBANK';
-    function fields() {
-      var wise = document.getElementById('tps-method').value === 'WISE';
-      document.getElementById('tps-fields').innerHTML = wise
-        ? '<label>Currency<select id="tps-currency">' + CURRENCIES.map(function (code) {
-          return '<option value="' + code + '">' + code + '</option>';
-        }).join('') + '</select></label>' +
-          '<label>Wise recipient id<input id="tps-recipient" value="' + esc(profile && profile.recipientId || '') + '"></label>' +
-          '<label>Account summary<input id="tps-summary" placeholder="Short label, such as the last 4 digits" value="' + esc(profile && profile.recipientSummary || '') + '"></label>'
-        : '<label>Account holder name<input id="tps-name" value="' + esc(profile && profile.accountHolderName || '') + '"></label>' +
-          '<label>MariBank account or mobile<input id="tps-account" placeholder="' + esc(profile && profile.maskedAccountNumber ? 'Saved ' + profile.maskedAccountNumber : 'Account number') + '"></label>';
-      if (wise && profile && profile.targetCurrency) document.getElementById('tps-currency').value = profile.targetCurrency;
-    }
-    fields();
-    document.getElementById('tps-method').onchange = fields;
-    document.getElementById('tps-save').onclick = async function () {
-      var msg = document.getElementById('tps-msg');
-      var body = { methodType: document.getElementById('tps-method').value };
-      if (body.methodType === 'WISE') {
-        body.targetCurrency = document.getElementById('tps-currency').value;
-        body.recipientId = document.getElementById('tps-recipient').value;
-        body.recipientSummary = document.getElementById('tps-summary').value;
-      } else {
-        body.accountHolderName = document.getElementById('tps-name').value;
-        body.accountNumber = document.getElementById('tps-account').value;
-      }
-      try {
-        await api('/api/payouts/method', { method: 'POST', body: JSON.stringify(body) });
-        msg.style.color = '#166534';
-        msg.textContent = method + ' details saved.';
-        loadBoard();
-      } catch (err) {
-        msg.style.color = '#b91c1c';
-        msg.textContent = err.message;
-      }
-    };
+    host.innerHTML = '<section class="tps-card"><h3>Withdrawal history</h3><div id="tps-history"></div></section>';
     var rows = data.requests || [];
     document.getElementById('tps-history').innerHTML = rows.length ? '<table><tr><th>Date</th><th>Amount</th><th>Channel</th><th>Status</th><th>Note</th></tr>' +
       rows.map(function (row) {

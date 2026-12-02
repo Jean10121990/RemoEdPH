@@ -21,6 +21,7 @@ const {
   review,
   wiseQuote,
   publicProfile,
+  forgetStoredPayoutDetails,
 } = require('../services/teacherPayoutService');
 const Teacher = require('../models/Teacher');
 const { notifyTeacher } = require('../services/notifyService');
@@ -38,6 +39,7 @@ function adminName(req) {
 }
 
 teacherRouter.get('/config', verifyToken, requireTeacher, async (req, res) => {
+  await forgetStoredPayoutDetails(teacherIdFrom(req));
   const teacher = await Teacher.findOne({ teacherId: teacherIdFrom(req) }).select('payoutProfile availableBalance pendingWithdrawalBalance');
   res.json({
     success: true,
