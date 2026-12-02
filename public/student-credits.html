@@ -131,7 +131,7 @@
             </button>
             <p class="checkout-trust">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/></svg>
-              Secure SSL Checkout · Powered by PayMongo
+              Secure SSL Checkout · Powered by HitPay
             </p>
             <div class="checkout-methods" aria-label="Accepted payment methods">
               <span class="checkout-method-pill" title="Visa">Visa</span>
@@ -371,7 +371,7 @@
       if (sub) {
         sub.textContent = qrOverride
           ? 'Scan the MariBank QR and pay the exact peso amount. Enter the transaction number. Lesson credits are added after we match that payment in the bank.'
-          : 'Same plans as our homepage. Pay with GCash, Maya, or card via PayMongo. Credits appear after payment confirms (usually under a minute).';
+          : 'Same plans as our homepage. Pay with GCash, Maya, or card via HitPay. Credits appear after HitPay confirms the payment.';
       }
     }
 
@@ -531,7 +531,7 @@
             '<strong>Payment successful</strong>' +
             '<p id="payment-return-detail">Thank you! Confirming your payment and updating credits…</p>' +
             amountLine +
-            '<p class="payment-return-secure">Secure SSL checkout completed via PayMongo</p>' +
+            '<p class="payment-return-secure">Secure SSL checkout completed via HitPay</p>' +
           '</div>';
       } else if (kind === 'cancelled') {
         banner.className = 'payment-return-banner payment-return-cancelled';
@@ -598,25 +598,19 @@
         return;
       }
       try {
-        var payload = {
-          planId: planId,
-          description: 'RemoEd — ' + label,
-          success_url: window.location.origin + '/student-credits.html?payment=success',
-          cancel_url: window.location.origin + '/student-credits.html?payment=cancelled',
-        };
-        if (studentId) payload.userId = studentId;
-        var res = await fetch('/api/payments/create-link', {
+        var res = await fetch('/api/subscriptions/checkout', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: 'Bearer ' + token,
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ planCode: planId }),
         });
         var data = await res.json().catch(function () { return {}; });
-        if (!res.ok || !data.success || !data.checkout_url) {
+        if (!res.ok || !data.success || !data.checkoutUrl) {
           throw new Error(data.error || data.message || ('Checkout failed (' + res.status + ')'));
         }
+        data.checkout_url = data.checkoutUrl;
         try {
           if (data.registrationId) {
             sessionStorage.setItem('remoedLastCheckoutRegistrationId', String(data.registrationId));
@@ -947,7 +941,7 @@
               } else if ((j.unpaid || (res.ok && j.success && !j.credited)) && (paymentSuccess || opts.showVerifying)) {
                 if (detailEl) {
                   detailEl.textContent =
-                    'Payment received — waiting for PayMongo confirmation. Your balance will update shortly.';
+                    'Payment received — waiting for HitPay confirmation. Your balance will update shortly.';
                 }
               } else if (!res.ok && res.status !== 404 && (paymentSuccess || opts.showVerifying)) {
                 if (detailEl) {

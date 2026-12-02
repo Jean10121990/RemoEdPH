@@ -25,7 +25,15 @@
 <body>
     <div class="wrap">
         <h2 style="margin:0 0 8px;">Affiliate Payouts</h2>
-        <p class="muted" style="margin-top:0;">Withdrawal requests use the same MariBank email as admin payroll. Mark Completed after the transfer is sent. That adds the row to the affiliate’s transaction history and emails them.</p>
+        <p class="muted" style="margin-top:0;">These are the affiliate accounts. A payout row appears after that person requests a withdrawal. Mark Completed after the transfer is sent.</p>
+        <div style="overflow:auto;margin-bottom:16px;">
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Email</th><th>Phone</th><th>Username</th><th>Status</th><th>Available</th></tr>
+                </thead>
+                <tbody id="people"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+        </div>
         <p>
             <label>Show
                 <select id="status-filter">
@@ -101,10 +109,19 @@
                 msg.className = 'err';
                 return;
             }
+            var people = body.affiliates || [];
+            var peopleBody = document.getElementById('people');
+            if (peopleBody) {
+                peopleBody.innerHTML = people.length
+                    ? people.map(function (p) {
+                        return '<tr><td><strong>' + esc(p.name) + '</strong></td><td>' + esc(p.email) + '</td><td>' + esc(p.phone || '—') + '</td><td>' + esc(p.username) + '</td><td>' + esc(p.status) + '</td><td>' + esc(peso(p.availablePhp)) + '</td></tr>';
+                    }).join('')
+                    : '<tr><td colspan="6" class="muted">No affiliate accounts.</td></tr>';
+            }
             var rows = body.withdrawals || [];
             var tb = document.getElementById('rows');
             if (!rows.length) {
-                tb.innerHTML = '<tr><td colspan="9" class="muted">No rows.</td></tr>';
+                tb.innerHTML = '<tr><td colspan="9" class="muted">No payout requests yet. Affiliates are listed above.</td></tr>';
             } else {
                 tb.innerHTML = rows.map(function (r) {
                     var action = r.status === 'paid'

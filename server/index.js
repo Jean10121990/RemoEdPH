@@ -420,6 +420,7 @@ if (process.env.DISABLE_COMPRESSION_DEBUG !== '1') {
 
 // Keep raw body for PayMongo webhook signature verification.
 app.use('/api/webhooks/paymongo', express.raw({ type: 'application/json' }));
+app.use('/api/webhooks/hitpay', express.raw({ type: 'application/json' }));
 app.use('/api/webhooks/meta', express.json({
   verify: (req, _res, buf) => { req.rawBody = buf; },
 }));
@@ -733,6 +734,8 @@ app.use('/api/admin/growth', noStoreProtectedResponse, require('./growth/routes'
 app.use('/api/marketing', noStoreProtectedResponse, require('./growth/marketingRoutes'));
 app.use('/api/admin', noStoreProtectedResponse, adminRouterLimiter, adminApiCombined);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/subscriptions', noStoreProtectedResponse, require('./routes/subscriptions'));
+app.use('/api/webhooks/hitpay', require('./routes/hitpayWebhook'));
 const growthInbox = require('./growth/inboxRoutes');
 app.use('/api/webhooks', growthInbox.metaRouter);
 app.post('/api/webhooks/brevo', async (req, res) => {
@@ -1056,6 +1059,10 @@ app.get('/api/public/testimonials', async (_req, res) => {
   } catch (err) {
     res.json({ success: true, testimonials: [] });
   }
+});
+
+app.get('/subscription/status', (req, res) => {
+  res.sendFile(path.join(publicDir, 'subscription-status.html'));
 });
 
 // Static files after core /api mounts so API paths are never shadowed by public files

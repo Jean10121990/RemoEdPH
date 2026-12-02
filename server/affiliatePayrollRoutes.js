@@ -47,9 +47,25 @@ router.get('/', async (req, res) => {
   try {
     if (!(await requirePayroll(req, res, 'acct:payroll_view'))) return;
     const status = String((req.query && req.query.status) || 'requested').toLowerCase();
-    const people = await Affiliate.find({ 'withdrawals.0': { $exists: true } })
-      .select('name email username withdrawals')
+    const { affiliateBalancePhp } = require('./utils/affiliateBalance');
+    const people = await Affiliate.find({})
+      .select('name email phone username status withdrawals')
+      .sort({ name: 1 })
       .lean();
+    const affiliates = [];
+    for (const person of people) {
+      const balance = await affiliateBalancePhp(person);
+      affiliates.push({
+        id: String(person._id),
+        name: person.name || '',
+        email: person.email || '',
+        phone: person.phone || '',
+        username: person.username || '',
+        status: person.status || '',
+        availablePhp: balance.availablePhp,
+        earnedPhp: balance.earnedPhp,
+      });
+    }
     const rows = [];
     for (const person of people) {
       for (const w of person.withdrawals || []) {
@@ -74,7 +90,7 @@ router.get('/', async (req, res) => {
       }
     }
     rows.sort((a, b) => new Date(b.requestedAt || 0) - new Date(a.requestedAt || 0));
-    res.json({ success: true, withdrawals: rows });
+    res.json({ success: true, withdrawals: rows, affiliates });
   } catch (err) {
     console.error('GET affiliate payroll:', err);
     res.status(500).json({ success: false, message: 'Could not load affiliate payroll' });

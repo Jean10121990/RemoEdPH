@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subscription status — RemoEd</title>
+  <link rel="stylesheet" href="/css/remoed-layers.css">
+  <style>
+    body { margin: 0; font-family: "Segoe UI", sans-serif; background: #f4f7fb; color: #1e293b; }
+    main { max-width: 720px; margin: 32px auto; padding: 0 16px 48px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 22px; }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    .muted { color: #64748b; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pending { background: #fef3c7; color: #92400e; }
+    .active { background: #dcfce7; color: #166534; }
+    .failed { background: #fee2e2; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; }
+    a.btn { display: inline-block; margin-top: 16px; background: #1d4ed8; color: #fff; text-decoration: none; padding: 10px 14px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <h1>Subscription status</h1>
+      <p class="muted" id="lead">Returning from checkout does not confirm payment. This page updates after HitPay tells RemoEd the payment completed.</p>
+      <div id="status">Loading…</div>
+      <a class="btn" href="/student-credits.html">Back to plans</a>
+    </div>
+  </main>
+  <script src="/js/remoed-auth-token.js"></script>
+  <script>
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    }
+    function when(value) {
+      if (!value) return '—';
+      var d = new Date(value);
+      return isNaN(d.getTime()) ? '—' : d.toLocaleString();
+    }
+    function pill(status) {
+      var key = String(status || 'pending').toLowerCase();
+      var cls = key === 'active' || key === 'completed' ? 'active' : (key === 'failed' || key === 'cancelled' ? 'failed' : 'pending');
+      return '<span class="pill ' + cls + '">' + esc(status || 'Pending') + '</span>';
+    }
+    (async function () {
+      var box = document.getElementById('status');
+      var token = '';
+      try { token = localStorage.getItem('remoed_student_token') || ''; } catch (e) {}
+      if (!token) {
+        box.innerHTML = '<p>Sign in as the student to see whether this payment is pending or active.</p>';
+        return;
+      }
+      var res = await fetch('/api/subscriptions/my-status', { headers: { Authorization: 'Bearer ' + token } });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.success) {
+        box.textContent = data.message || 'Could not load status';
+        return;
+      }
+      var sub = data.subscription;
+      var html = sub
+        ? '<p>' + pill(sub.status) + ' ' + esc(sub.plan || 'Plan') + '</p><p class="muted">Period ' + esc(when(sub.currentPeriodStart)) + ' to ' + esc(when(sub.currentPeriodEnd)) + '</p>'
+        : '<p>No subscription yet. If you just paid, stay on this page. It checks again in a few seconds.</p>';
+      var rows = data.payments || [];
+      if (rows.length) {
+        html += '<table><thead><tr><th>Reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>' + rows.map(function (row) {
+          return '<tr><td>' + esc(row.referenceNumber) + '</td><td>' + esc(row.currency || 'PHP') + ' ' + esc(row.amount) + '</td><td>' + pill(row.status) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      }
+      box.innerHTML = html;
+      if (sub && sub.status === 'PENDING_PAYMENT') setTimeout(function () { location.reload(); }, 8000);
+    })();
+  </script>
+</body>
+</html>

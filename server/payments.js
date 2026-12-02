@@ -193,6 +193,12 @@ function computePlanTotals(planId, rate) {
 
 router.post('/create-link', optionalVerifyStudent, async (req, res) => {
   try {
+    if (!(await studentPaysWithQr())) {
+      return res.status(400).json({
+        success: false,
+        error: 'Plan checkout uses HitPay. Refresh this page and continue to secure payment.',
+      });
+    }
     const secretKey =
       process.env.PAYMONGO_SECRET_KEY ||
       process.env.PAYMONGO_SECRET_TEST_KEY ||
@@ -413,7 +419,8 @@ async function studentPaysWithQr() {
   try {
     const GlobalSettings = require('./models/GlobalSettings');
     const settings = await GlobalSettings.findOne({}).select('studentPaymentMethod').lean();
-    if (settings && settings.studentPaymentMethod === 'paymongo') return false;
+    const method = settings && settings.studentPaymentMethod;
+    if (method === 'hitpay' || method === 'paymongo') return false;
   } catch (err) {
     console.warn('[payments] payment method lookup failed:', err.message || err);
   }

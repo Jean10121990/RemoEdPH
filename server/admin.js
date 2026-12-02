@@ -3530,7 +3530,8 @@ router.post('/settings/email', async (req, res) => {
 router.get('/settings/payment-method', async (req, res) => {
   try {
     const settings = await GlobalSettings.findOne({}).select('studentPaymentMethod').lean();
-    const method = settings && settings.studentPaymentMethod === 'paymongo' ? 'paymongo' : 'maribank_qr';
+    const stored = settings && settings.studentPaymentMethod;
+    const method = stored === 'hitpay' || stored === 'paymongo' ? 'hitpay' : 'maribank_qr';
     return res.json({ success: true, method });
   } catch (error) {
     console.error('Error loading payment method:', error);
@@ -3541,8 +3542,8 @@ router.get('/settings/payment-method', async (req, res) => {
 router.post('/settings/payment-method', async (req, res) => {
   try {
     const method = String((req.body && req.body.method) || '').trim();
-    if (method !== 'maribank_qr' && method !== 'paymongo') {
-      return res.status(400).json({ success: false, message: 'Choose MariBank QR or PayMongo.' });
+    if (method !== 'maribank_qr' && method !== 'hitpay') {
+      return res.status(400).json({ success: false, message: 'Choose MariBank QR or HitPay.' });
     }
     await GlobalSettings.findOneAndUpdate(
       {},

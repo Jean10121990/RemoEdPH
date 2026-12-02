@@ -1638,11 +1638,17 @@ router.get('/users', verifyAdminApiAuth, requireAdmin, async (req, res) => {
 // Change user role (move between Teacher / Student / Admin collections) — admin only
 router.post('/user-role', verifyAdminApiAuth, requireAdmin, async (req, res) => {
   try {
-    const { username, fromRole, toRole, userId } = req.body;
+    const username = req.body && req.body.username;
+    const userId = req.body && req.body.userId;
+    const fromRole = String((req.body && req.body.fromRole) || '').trim().toLowerCase();
+    const toRole = String((req.body && req.body.toRole) || '').trim().toLowerCase();
     const sources = ['teacher', 'student', 'admin', 'affiliate'];
     const targets = ['teacher', 'student', 'admin'];
     if (!fromRole || !toRole || fromRole === toRole || !sources.includes(fromRole) || !targets.includes(toRole)) {
-      return res.status(400).json({ success: false, message: 'Invalid request' });
+      return res.status(400).json({
+        success: false,
+        message: 'Role change from ' + (fromRole || 'blank') + ' to ' + (toRole || 'blank') + ' is not allowed.',
+      });
     }
     if (fromRole === 'affiliate' && toRole !== 'teacher') {
       return res.status(400).json({ success: false, message: 'An affiliate can be changed to a teacher.' });

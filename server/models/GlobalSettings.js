@@ -10,10 +10,10 @@ const globalSettingsSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   },
-  /** Student plan checkout. maribank_qr is the soft-launch QR. paymongo is the card / GCash / Maya checkout. */
+  /** Student plan checkout. maribank_qr is the bank QR. hitpay is the card / GCash / Maya checkout. paymongo is a legacy stored value. */
   studentPaymentMethod: {
     type: String,
-    enum: ['maribank_qr', 'paymongo'],
+    enum: ['maribank_qr', 'paymongo', 'hitpay'],
     default: 'maribank_qr'
   }
 }, {
