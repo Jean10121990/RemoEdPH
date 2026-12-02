@@ -138,9 +138,10 @@
       font-weight: 600;
     }
     .fee-wallet-notes { grid-column: 1 / -1; }
-    #teacher-payout-root {
+    .payment-summary-body #teacher-payout-root {
       grid-column: 1 / -1;
       display: block;
+      margin-top: 4px;
     }
     .tps-card {
       background: #fff;
@@ -501,7 +502,6 @@
             </div>
           </div>
 
-          <div id="teacher-payout-root"></div>
           <!-- Cut-off wallet: amount stays; label becomes Withdrawn after payout -->
           <div class="service-section payment-summary-card" style="background: #fff; border: 1px solid #e0e6ed; border-radius: 8px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
             <div class="service-section-title" id="fee-wallet-section-title" style="color: #333; font-size: 1rem; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
@@ -553,6 +553,7 @@
                 <div class="label" style="color: #495057; font-size: 0.8rem; margin-bottom: 0;">Payment Status:</div>
                 <div class="value is-pending" id="payment-status-badge" style="font-weight: 600; font-size: 0.95rem; padding: 4px 10px; border-radius: 4px; display: inline-block;">Pending</div>
               </div>
+              <div id="teacher-payout-root"></div>
             </div>
           </div>
           
