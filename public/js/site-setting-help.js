@@ -61,7 +61,7 @@
     payoutPaidHourly: {
       title: 'Paid tier hourly rates',
       what: 'The three hourly teaching rates in pesos. These numbers are the tier codes. This is not the fallback global rate. The list must include 200.',
-      example: '200, 230, 280. A 25-minute class at 200 pays ₱83.33.'
+      example: '200, 230, 280. A 25-minute class at 200 pays ₱100 (half the hourly rate).'
     },
     payoutCredentialAddon: {
       title: 'Credential add-on',
@@ -90,8 +90,8 @@
     },
     classLengthMinutes: {
       title: 'Scheduled class length',
-      what: 'The lesson length used for teacher pay. Payout is the hourly tier times this length divided by 60.',
-      example: '25 at tier 200 pays 200 × 25 / 60 = ₱83.33.'
+      what: 'The scheduled lesson length. Teacher pay for that class is half the hourly rate. The 5–10 minutes before the next class is paid allowance, so this number does not prorate the peso rate.',
+      example: '25 is the lesson length. Tier 200 still pays ₱100 per class.'
     },
     creditNoticeDays: {
       title: 'Credit expiry notice days',

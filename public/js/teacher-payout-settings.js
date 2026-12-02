@@ -53,7 +53,7 @@
     }
     var n = (s.c1 ? 1 : 0) + (s.c2 ? 1 : 0) + (s.c3 ? 1 : 0);
     var totalHourly = s.tierBase + n * 10;
-    var ratePer25 = Math.round(((totalHourly * 25) / 60) * 100) / 100;
+    var ratePer25 = Math.round((totalHourly / 2) * 100) / 100;
     return { totalHourly: totalHourly, ratePer25: ratePer25, settings: s };
   }
 
@@ -68,7 +68,7 @@
     if (Math.abs(r - FREE_TRIAL_RATE_PER_25MIN) < 0.005) {
       return { tierBase: FREE_TRIAL_TIER_BASE, c1: false, c2: false, c3: false };
     }
-    var impliedHourly = (r * 60) / 25;
+    var impliedHourly = r * 2;
     for (var i = 0; i < TIER_VALUES.length; i++) {
       var base = TIER_VALUES[i];
       if (base === FREE_TRIAL_TIER_BASE) continue;
@@ -118,9 +118,27 @@
   /**
    * Prefer server profile (admin-set tier/creds); else cache; else seed from legacy endpoints.
    */
+  function teacherToken() {
+    try {
+      if (global.RemoedTeacherSession && typeof RemoedTeacherSession.getToken === 'function') {
+        var sessionToken = RemoedTeacherSession.getToken();
+        if (sessionToken) return sessionToken;
+      }
+    } catch (e) {}
+    try {
+      return (
+        global.localStorage.getItem('remoed_teacher_token') ||
+        global.localStorage.getItem('token') ||
+        ''
+      );
+    } catch (e2) {
+      return '';
+    }
+  }
+
   async function ensureInitialized() {
     try {
-      var token = global.localStorage && global.localStorage.getItem('token');
+      var token = teacherToken();
       if (token) {
         var res = await fetch('/api/teacher/profile', {
           credentials: 'include',
@@ -142,7 +160,7 @@
       return;
     }
     try {
-      var token2 = global.localStorage && global.localStorage.getItem('token');
+      var token2 = teacherToken();
       var headers = {};
       if (token2) headers['Authorization'] = 'Bearer ' + token2;
       var res2 = await fetch('/api/admin/teacher-rate', { credentials: 'include', headers: headers });

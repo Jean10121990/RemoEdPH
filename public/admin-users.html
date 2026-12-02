@@ -432,7 +432,7 @@
             if (c2 && c2.checked) n += 1;
             if (c3 && c3.checked) n += 1;
             var hourly = tier + n * 10;
-            var per25 = Math.round((hourly * 25 / 60) * 100) / 100;
+            var per25 = Math.round((hourly / 2) * 100) / 100;
             if (line) {
                 var p25s = Math.abs(per25 - Math.round(per25)) < 1e-9 ? String(Math.round(per25)) : per25.toFixed(2);
                 line.textContent = 'Total hourly: ₱' + hourly + ' · Per 25-min class: ₱' + p25s;

@@ -2,8 +2,10 @@
 
 /**
  * Paid tiers (per hour): ₱200 / ₱230 / ₱280.
- * Per 25-min class = round2(hourly × 25 / 60) → ₱83.33 / ₱95.83 / ₱116.67
- * before credential add-ons (+₱10/hr each).
+ * Per 25-min class = round2(hourly / 2) → ₱100 / ₱115 / ₱140
+ * before credential add-ons (+₱10/hr each, which is +₱5 per class).
+ * The lesson is 25 minutes. The 5–10 minutes before the next class is paid
+ * allowance, so the class is half an hour of pay, not hourly × 25/60.
  *
  * Code 83 is a legacy Free Trial rate (₱45 / 25 min). It stays payable and bookable
  * for teachers already stored as 83. New assignments use the three paid tiers only.
@@ -31,11 +33,6 @@ function paidTierValues() {
   return unique;
 }
 
-function classLengthMinutes() {
-  const n = Number(readSetting('classLengthMinutes'));
-  return Number.isFinite(n) && n > 0 ? n : 25;
-}
-
 function credentialAddonPhp() {
   const n = Number(readSetting('payoutCredentialAddon'));
   return Number.isFinite(n) && n >= 0 ? n : 10;
@@ -60,7 +57,8 @@ function isFreeTrialTier(tierBase) {
 
 /**
  * 25-minute class rate (PHP) from base tier + credential add-ons (+₱10/hr each).
- * Paid tiers: round2(hourly × 25 / 60). Legacy Free Trial code 83 stays a flat ₱45.
+ * Paid tiers: round2(hourly / 2). The gap before the next class is paid allowance.
+ * Legacy Free Trial code 83 stays a flat ₱45.
  */
 function payableTierBase(tierBase) {
   const n = Number(tierBase);
@@ -75,7 +73,7 @@ function computeRatePer25Min(tierBase, c1, c2, c3) {
   const tb = bases.includes(raw) ? raw : 200;
   const n = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0);
   const totalHourly = tb + n * credentialAddonPhp();
-  return round2((totalHourly * classLengthMinutes()) / 60);
+  return round2(totalHourly / 2);
 }
 
 /** Best-effort reverse of computeRatePer25Min for legacy hourlyRate-only rows. */
@@ -92,8 +90,7 @@ function derivePayoutFromHourlyRate25(ratePer25) {
       payoutCred3: false,
     };
   }
-  const minutes = classLengthMinutes();
-  const impliedHourly = (r * 60) / minutes;
+  const impliedHourly = r * 2;
   const addon = credentialAddonPhp() || 10;
   const bases = paidTierValues();
   for (let i = 0; i < bases.length; i++) {

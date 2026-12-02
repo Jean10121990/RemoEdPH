@@ -2463,17 +2463,18 @@ router.get('/booking/by-classroom/:classroomId', verifyToken, async (req, res) =
 // Get teacher profile data
 router.get('/profile', verifyToken, requireTeacher, async (req, res) => {
   try {
-    const teacherId = req.user.teacherId;
-    // teacherId is a permanent string ID, not Mongo _id
-    const teacher = await Teacher.findOne({ teacherId }).select('-password');
-    
+    const teacher = req.teacher;
     if (!teacher) {
       return res.status(404).json({ error: 'Teacher not found' });
     }
-    
+    const profile = effectivePayoutFields(teacher);
+    if (profile && typeof profile === 'object') {
+      delete profile.password;
+      delete profile.passwordHash;
+    }
     res.json({
       success: true,
-      profile: effectivePayoutFields(teacher),
+      profile,
     });
   } catch (err) {
     console.error('Error fetching teacher profile:', err);
@@ -3737,10 +3738,19 @@ router.get('/completed-classes', verifyToken, requireTeacher, async (req, res) =
   }
 });
 
+function canonicalPeriodKey(value) {
+  const raw = String(value || '').trim();
+  const m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!m) return raw;
+  let half = Number(m[3]);
+  if (!Number.isFinite(half)) return raw;
+  if (half > 2) half = half <= 15 ? 1 : 2;
+  return `${m[1]}-${String(m[2]).padStart(2, '0')}-${half}`;
+}
+
 /** Bonus/Incentive for the bi-monthly cut-off containing startDate (Accounting-entered). */
 router.get('/period-incentive', verifyToken, requireTeacher, async (req, res) => {
   try {
-    const teacherId = req.user.teacherId;
     const startDate = String(req.query.startDate || '').trim();
     const m = startDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) {
@@ -3748,9 +3758,9 @@ router.get('/period-incentive', verifyToken, requireTeacher, async (req, res) =>
     }
     const day = Number(m[3]);
     const periodKey = `${m[1]}-${m[2]}-${day <= 15 ? '1' : '2'}`;
-    const teacher = await Teacher.findOne({ teacherId }).select('periodIncentives').lean();
+    const teacher = req.teacher;
     const list = (teacher && teacher.periodIncentives) || [];
-    const row = list.find((p) => p && String(p.periodKey) === periodKey);
+    const row = list.find((p) => p && canonicalPeriodKey(p.periodKey) === canonicalPeriodKey(periodKey));
     const amount = row && Number.isFinite(Number(row.amount)) ? Math.max(0, Number(row.amount)) : 0;
     res.json({
       success: true,
@@ -4579,7 +4589,6 @@ router.get('/time-edit-requests', verifyToken, requireTeacher, async (req, res) 
 // Get weekly payment summary for a teacher (authenticated)
 router.get('/weekly-payment-summary', verifyToken, requireTeacher, async (req, res) => {
   try {
-    const teacherId = req.user.teacherId;
     const { startDate, endDate } = req.query;
 
     if (!startDate || !endDate) {
@@ -4589,6 +4598,7 @@ router.get('/weekly-payment-summary', verifyToken, requireTeacher, async (req, r
       });
     }
 
+    const teacherId = (req.teacher && req.teacher.teacherId) || req.user.teacherId;
     const summary = await computeTeacherPeriodFeeSummary(teacherId, startDate, endDate);
     res.json({ success: true, ...summary });
   } catch (error) {
@@ -4767,7 +4777,7 @@ async function computeTeacherPeriodFeeSummary(teacherId, startDate, endDate) {
     .lean();
   let bonusIncentive = 0;
   const incList = (teacherIncentiveDoc && teacherIncentiveDoc.periodIncentives) || [];
-  const incRow = incList.find((p) => p && String(p.periodKey) === periodKey);
+  const incRow = incList.find((p) => p && canonicalPeriodKey(p.periodKey) === canonicalPeriodKey(periodKey));
   if (incRow) {
     const n = Number(incRow.amount);
     if (Number.isFinite(n) && n > 0) bonusIncentive = n;

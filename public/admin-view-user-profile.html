@@ -329,7 +329,17 @@
                             }
                             rows.push(['Status', u.status || '—']);
                             rows.push(['Payout tier', tierLabel]);
-                            rows.push(['Rate (25 min)', u.hourlyRate != null ? ('₱' + Number(u.hourlyRate).toFixed(2)) : '—']);
+                            var classRate = (function () {
+                                var base = Number(u.payoutTierBase);
+                                if (base === 180 || base === 330) base = 200;
+                                if (base === 83) return 45;
+                                if (base === 200 || base === 230 || base === 280) {
+                                    return (base + credCount * 10) / 2;
+                                }
+                                var stored = Number(u.hourlyRate);
+                                return Number.isFinite(stored) ? stored : null;
+                            })();
+                            rows.push(['Rate (25 min)', classRate != null ? ('₱' + Number(classRate).toFixed(2)) : '—']);
                             rows.push(['Certifications', String(certs)]);
                             rows.push(['Training courses completed', String(trainingDone)]);
                             rows.push(['Joined', u.createdAt ? new Date(u.createdAt).toLocaleString() : '—']);
