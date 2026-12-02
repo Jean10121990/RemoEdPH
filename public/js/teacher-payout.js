@@ -153,24 +153,27 @@
     if (!host) return;
     var profile = data.profile;
     var method = profile && profile.methodType === 'WISE' ? 'Wise' : 'MariBank';
-    host.innerHTML = '<section style="background:#fff;border:1px solid #e0e6ed;border-radius:8px;padding:12px;margin-bottom:12px;">' +
-      '<h3 style="margin:0 0 8px;">Payout settings</h3>' +
-      '<p style="margin:0 0 8px;color:#475569;font-size:.85rem;">Choose where released pay should go. Fees are deducted from your amount. Every withdrawal stays pending until an admin approves it.</p>' +
-      '<label>Channel</label><select id="tps-method" style="width:100%;margin:4px 0 8px;padding:8px;"><option value="MARIBANK">MariBank</option><option value="WISE">Wise</option></select>' +
-      '<div id="tps-fields"></div><button type="button" id="tps-save" style="background:#1e3a5f;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;">Save payout method</button>' +
-      '<p id="tps-msg" style="min-height:1.2em;font-weight:700;"></p></section>' +
-      '<section style="background:#fff;border:1px solid #e0e6ed;border-radius:8px;padding:12px;margin-bottom:12px;">' +
-      '<h3 style="margin:0 0 8px;">Withdrawal history</h3><div id="tps-history"></div></section>';
+    host.innerHTML = '<section class="tps-card">' +
+      '<h3>Payout settings</h3>' +
+      '<p class="tps-note">Choose where released pay should go. Fees come out of your amount. A withdrawal stays pending until an admin approves it.</p>' +
+      '<div class="tps-form">' +
+      '<label>Channel<select id="tps-method"><option value="MARIBANK">MariBank</option><option value="WISE">Wise</option></select></label>' +
+      '<div id="tps-fields"></div>' +
+      '</div>' +
+      '<div class="tps-actions"><button type="button" id="tps-save">Save payout method</button><p id="tps-msg"></p></div>' +
+      '</section>' +
+      '<section class="tps-card"><h3>Withdrawal history</h3><div id="tps-history"></div></section>';
     document.getElementById('tps-method').value = profile && profile.methodType === 'WISE' ? 'WISE' : 'MARIBANK';
     function fields() {
       var wise = document.getElementById('tps-method').value === 'WISE';
       document.getElementById('tps-fields').innerHTML = wise
-        ? '<label>Currency</label><select id="tps-currency" style="width:100%;margin:4px 0 8px;padding:8px;">' + CURRENCIES.map(function (code) {
+        ? '<label>Currency<select id="tps-currency">' + CURRENCIES.map(function (code) {
           return '<option value="' + code + '">' + code + '</option>';
-        }).join('') + '</select><label>Wise recipient id</label><input id="tps-recipient" style="width:100%;margin:4px 0 8px;padding:8px;" value="' + esc(profile && profile.recipientId || '') + '">' +
-          '<label>Account summary (masked)</label><input id="tps-summary" style="width:100%;margin:4px 0 8px;padding:8px;" value="' + esc(profile && profile.recipientSummary || '') + '">'
-        : '<label>Account holder name</label><input id="tps-name" style="width:100%;margin:4px 0 8px;padding:8px;" value="' + esc(profile && profile.accountHolderName || '') + '">' +
-          '<label>MariBank account or mobile</label><input id="tps-account" style="width:100%;margin:4px 0 8px;padding:8px;" placeholder="' + esc(profile && profile.maskedAccountNumber ? 'Saved ' + profile.maskedAccountNumber : '') + '">';
+        }).join('') + '</select></label>' +
+          '<label>Wise recipient id<input id="tps-recipient" value="' + esc(profile && profile.recipientId || '') + '"></label>' +
+          '<label>Account summary<input id="tps-summary" placeholder="Short label, such as the last 4 digits" value="' + esc(profile && profile.recipientSummary || '') + '"></label>'
+        : '<label>Account holder name<input id="tps-name" value="' + esc(profile && profile.accountHolderName || '') + '"></label>' +
+          '<label>MariBank account or mobile<input id="tps-account" placeholder="' + esc(profile && profile.maskedAccountNumber ? 'Saved ' + profile.maskedAccountNumber : 'Account number') + '"></label>';
       if (wise && profile && profile.targetCurrency) document.getElementById('tps-currency').value = profile.targetCurrency;
     }
     fields();
@@ -197,11 +200,11 @@
       }
     };
     var rows = data.requests || [];
-    document.getElementById('tps-history').innerHTML = rows.length ? '<table style="width:100%;border-collapse:collapse;font-size:.85rem;"><tr><th align="left">Date</th><th align="left">Amount</th><th align="left">Channel</th><th align="left">Status</th><th align="left">Note</th></tr>' +
+    document.getElementById('tps-history').innerHTML = rows.length ? '<table><tr><th>Date</th><th>Amount</th><th>Channel</th><th>Status</th><th>Note</th></tr>' +
       rows.map(function (row) {
         return '<tr><td>' + esc(row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '') + '</td><td>' + peso(row.grossPhpAmount) + '</td><td>' +
           esc(row.methodType) + '</td><td>' + esc(LABELS[row.status] || row.status) + '</td><td>' + esc(row.adminRemarks || '') + '</td></tr>';
-      }).join('') + '</table>' : '<p style="color:#64748b;">No withdrawal requests yet.</p>';
+      }).join('') + '</table>' : '<p style="margin:0;color:#111;">No withdrawal requests yet.</p>';
   }
 
   async function loadBoard() {

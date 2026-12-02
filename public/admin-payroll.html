@@ -15,6 +15,16 @@
     <link rel="stylesheet" href="css/teacher-sidebar.css?v=app-shell-3">
     <link rel="stylesheet" href="css/portal-chrome-compact.css?v=icon-align-1">
     <link rel="stylesheet" href="style.css">
+    <style>
+        body.page-admin-payroll .payroll-table td { color: #111; }
+        body.page-admin-payroll .payroll-table td.teacher-account,
+        html.admin-embed body.page-admin-payroll .payroll-table td.teacher-account {
+            color: #111 !important;
+            font-weight: 600;
+            min-width: 140px;
+            white-space: normal;
+        }
+    </style>
 </head>
 <body class="page-admin-payroll">
     <div class="remoed-main">
@@ -276,6 +286,22 @@
             }
         }
 
+        function escPayroll(value) {
+            return String(value == null ? '' : value).replace(/[&<>"]/g, function (ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+            });
+        }
+
+        function teacherAccountText(teacher) {
+            const name = [teacher.firstName, teacher.lastName].map(function (part) {
+                return String(part || '').trim();
+            }).filter(Boolean).join(' ');
+            const named = String(teacher.displayName || '').trim();
+            const email = String(teacher.accountEmail || teacher.email || '').trim();
+            const username = String(teacher.username || '').trim();
+            return name || named || email || username || teacher.teacherCode || 'Teacher';
+        }
+
         function displayTeachersList(teachers) {
             const container = document.getElementById('teachers-list');
             
@@ -323,7 +349,7 @@
                             
                             return `
                                 <tr data-teacher-code="${tid}" data-mongo-id="${mongoId}">
-                                    <td>${teacher.email || teacher.username || teacher.teacherCode || 'Teacher'}</td>
+                                    <td class="teacher-account" style="color:#111 !important;font-weight:600;">${escPayroll(teacherAccountText(teacher))}</td>
                                     <td>${teacher.completedClasses}</td>
                                     <td>${teacher.studentAbsentClasses || 0}</td>
                                     <td>₱${teacher.rate.toFixed(2)}</td>

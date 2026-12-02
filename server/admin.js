@@ -4007,14 +4007,23 @@ function computeSalaryRowFromBookings(weekClasses, teacher, globalRate, startDat
   }
   const accountEmail = String(teacher.email || '').trim();
   const username = String(teacher.username || '').trim();
-  const personName = [teacher.firstName, teacher.lastName].filter(Boolean).join(' ').trim() || String(teacher.nickname || '').trim();
-  const accountLabel = accountEmail
-    || (username.includes('@') ? username : '')
-    || (personName && username ? personName + ' (' + username + ')' : personName || username || teacher.teacherId || 'Teacher');
+  const personName = [teacher.firstName, teacher.lastName].map((part) => String(part || '').trim()).filter(Boolean).join(' ')
+    || String(teacher.nickname || '').trim();
+  const displayName = personName
+    || (accountEmail.includes('@') ? accountEmail : '')
+    || username
+    || String(teacher.teacherId || '').trim()
+    || 'Teacher';
   return {
     teacherId: teacher._id,
     teacherCode: teacher.teacherId,
-    email: accountLabel,
+    displayName,
+    firstName: String(teacher.firstName || '').trim(),
+    lastName: String(teacher.lastName || '').trim(),
+    username,
+    // The payroll table prints `email`. Keep the person's name here so a cached page is not blank.
+    email: displayName,
+    accountEmail,
     completedClasses,
     studentAbsentClasses,
     teacherAbsentClasses,
