@@ -17,7 +17,7 @@
   <script src="js/teacher-session-gate.js?v=2"></script>
   <script src="js/teacher-payout-settings.js?v=rate-100"></script>
   <script src="js/payroll-withdraw-modal.js?v=3"></script>
-  <script src="js/teacher-payout.js?v=2"></script>
+  <script src="js/teacher-payout.js?v=3"></script>
   <style>
     .fee-cancel-tooltip-wrap { position: relative; display: inline-flex; align-items: center; align-self: flex-end; margin-bottom: 2px; }
     .fee-cancel-q-btn {
@@ -829,7 +829,7 @@
     }
 
     function updateTeachingFeePayoutSummary() {
-      if (typeof RemoedTeacherPayout === 'undefined') return;
+      if (typeof RemoedTeacherPayout === 'undefined' || typeof RemoedTeacherPayout.load !== 'function' || typeof RemoedTeacherPayout.compute !== 'function') return;
       var s = RemoedTeacherPayout.load() || RemoedTeacherPayout.defaultSettings();
       var o = RemoedTeacherPayout.compute(s);
       var per25 = o.ratePer25;
@@ -867,11 +867,13 @@
         if (payPeriodEl) payPeriodEl.textContent = periodText + ' · ' + (weekLabel || '');
         
         const token = teacherAuthToken();
-        if (typeof RemoedTeacherPayout !== 'undefined') {
+        if (typeof RemoedTeacherPayout !== 'undefined' && typeof RemoedTeacherPayout.ensureInitialized === 'function') {
           await RemoedTeacherPayout.ensureInitialized();
           updateTeachingFeePayoutSummary();
         }
-        const teacherRate = typeof RemoedTeacherPayout !== 'undefined' ? RemoedTeacherPayout.getRatePer25() : parseFloat(document.getElementById('hourly-rate').value) || 0;
+        const teacherRate = (typeof RemoedTeacherPayout !== 'undefined' && typeof RemoedTeacherPayout.getRatePer25 === 'function')
+          ? RemoedTeacherPayout.getRatePer25()
+          : parseFloat(document.getElementById('hourly-rate').value) || 0;
         console.log('✅ Payout rate (per 25 min) from server profile:', teacherRate);
         
         // Fetch completed classes for the current month using new API
@@ -1770,13 +1772,15 @@
           
           // Apply additional filters for paid/pending
           if (filterType === 'paid') {
-            payments = payments.filter(payment => 
-              payment.status === 'Success' || payment.status === 'paid' || payment.status === 'Paid'
-            );
+            payments = payments.filter(payment => {
+              var status = String(payment.status || '').toLowerCase();
+              return status === 'success' || status === 'paid' || status === 'completed';
+            });
           } else if (filterType === 'pending') {
-            payments = payments.filter(payment => 
-              payment.status === 'Pending' || payment.status === 'pending' || payment.status === 'Processing'
-            );
+            payments = payments.filter(payment => {
+              var status = String(payment.status || '').toLowerCase();
+              return status === 'pending' || status === 'processing' || status === 'disbursed' || status === 'withdrawal_requested';
+            });
           }
 
           var useServerTotals = data.totals && filterType !== 'paid' && filterType !== 'pending';
@@ -1831,11 +1835,11 @@
         totalAmount = payments.reduce(function(sum, payment) { return sum + (payment.amount || 0); }, 0);
         var paidPayments = payments.filter(function(p) {
           var status = (p.status || '').toLowerCase();
-          return status === 'success' || status === 'paid';
+          return status === 'success' || status === 'paid' || status === 'completed';
         });
         var pendingPayments = payments.filter(function(p) {
           var status = (p.status || '').toLowerCase();
-          return status === 'pending' || status === 'processing';
+          return status === 'pending' || status === 'processing' || status === 'disbursed' || status === 'withdrawal_requested';
         });
         totalPaid = paidPayments.reduce(function(sum, payment) { return sum + (payment.amount || 0); }, 0);
         totalPending = pendingPayments.reduce(function(sum, payment) { return sum + (payment.amount || 0); }, 0);
@@ -1885,8 +1889,9 @@
     // Helper function to get status color
     function getStatusColor(status) {
       const statusLower = (status || '').toLowerCase();
-      if (statusLower === 'success' || statusLower === 'paid') return '#47BC3E';
-      if (statusLower === 'pending' || statusLower === 'processing') return '#ffc107';
+      if (statusLower === 'success' || statusLower === 'paid' || statusLower === 'completed') return '#47BC3E';
+      if (statusLower === 'disbursed') return '#1ca7e7';
+      if (statusLower === 'withdrawal_requested' || statusLower === 'pending' || statusLower === 'processing') return '#d97706';
       if (statusLower === 'failed' || statusLower === 'cancelled') return '#dc3545';
       return '#6c757d';
     }
@@ -1894,8 +1899,9 @@
     // Helper function to get status background
     function getStatusBackground(status) {
       const statusLower = (status || '').toLowerCase();
-      if (statusLower === 'success' || statusLower === 'paid') return '#d4edda';
-      if (statusLower === 'pending' || statusLower === 'processing') return '#fff3cd';
+      if (statusLower === 'success' || statusLower === 'paid' || statusLower === 'completed') return '#d4edda';
+      if (statusLower === 'disbursed') return '#e0f2fe';
+      if (statusLower === 'withdrawal_requested' || statusLower === 'pending' || statusLower === 'processing') return '#fff3cd';
       if (statusLower === 'failed' || statusLower === 'cancelled') return '#f8d7da';
       return '#f8f9fa';
     }
@@ -1903,9 +1909,12 @@
     // Helper function to format status
     function formatStatus(status) {
       const statusLower = (status || '').toLowerCase();
-      if (statusLower === 'success' || statusLower === 'paid') return '✅ Paid';
-      if (statusLower === 'pending' || statusLower === 'processing') return '⏳ Pending';
-      if (statusLower === 'failed' || statusLower === 'cancelled') return '❌ Failed';
+      if (statusLower === 'success' || statusLower === 'paid' || statusLower === 'completed') return 'Completed';
+      if (statusLower === 'disbursed') return 'Released';
+      if (statusLower === 'withdrawal_requested') return 'Processing';
+      if (statusLower === 'rolled_over' || statusLower === 'rolled_to_next') return 'Rolled to next cut-off';
+      if (statusLower === 'pending' || statusLower === 'processing') return 'Pending';
+      if (statusLower === 'failed' || statusLower === 'cancelled') return 'Failed';
       return status || 'Unknown';
     }
     
@@ -2067,7 +2076,7 @@
         return false;
       }
       try {
-        if (typeof RemoedTeacherPayout !== 'undefined') {
+        if (typeof RemoedTeacherPayout !== 'undefined' && typeof RemoedTeacherPayout.ensureInitialized === 'function') {
           await RemoedTeacherPayout.ensureInitialized();
           updateTeachingFeePayoutSummary();
         }

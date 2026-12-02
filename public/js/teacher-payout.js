@@ -217,7 +217,10 @@
     }
   }
 
-  window.RemoedTeacherPayout = { open: open, reload: loadBoard };
+  var settingsApi = window.RemoedTeacherPayout || {};
+  settingsApi.open = open;
+  settingsApi.reload = loadBoard;
+  window.RemoedTeacherPayout = settingsApi;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadBoard);
   else loadBoard();
 })();

@@ -383,7 +383,7 @@ async function requestWithdraw(input) {
       ].join('\n');
       if (typeof emailService.sendRawEmail === 'function') {
         await emailService.sendRawEmail(
-          process.env.ACCOUNTING_PAYOUT_EMAIL || 'remoedph@gmail.com',
+          process.env.ACCOUNTING_PAYOUT_EMAIL || 'support@remoedph.com',
           'Wise withdrawal pending — ' + displayName(teacher),
           '<p>A Wise withdrawal is pending admin approval. The teacher pays the transfer fee.</p><pre>' + text.replace(/[&<>]/g, '') + '</pre>',
           text
@@ -565,7 +565,7 @@ async function pendingBlocksComplete(paymentId) {
 async function syncPaidFromPayment(teacher, paymentId, adminName) {
   const request = await WithdrawalRequest.findOne({
     paymentHistoryIds: paymentId,
-    status: { $in: ['APPROVED_READY_FOR_RELEASE', 'PROCESSING'] },
+    status: { $in: ['PENDING_ADMIN_APPROVAL', 'APPROVED_READY_FOR_RELEASE', 'PROCESSING'] },
   });
   if (!request) return;
   request.status = 'PAID';

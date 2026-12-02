@@ -5010,7 +5010,7 @@ const _paymentHistoryTotalsGroup = {
     totalPaid: {
       $sum: {
         $cond: [
-          { $in: [_paymentStatusLower, ['success', 'paid']] },
+          { $in: [_paymentStatusLower, ['success', 'paid', 'completed']] },
           { $ifNull: ['$paymentHistory.amount', 0] },
           0,
         ],
@@ -5019,7 +5019,7 @@ const _paymentHistoryTotalsGroup = {
     totalPending: {
       $sum: {
         $cond: [
-          { $in: [_paymentStatusLower, ['pending', 'processing']] },
+          { $in: [_paymentStatusLower, ['pending', 'processing', 'disbursed', 'withdrawal_requested']] },
           { $ifNull: ['$paymentHistory.amount', 0] },
           0,
         ],

@@ -29,7 +29,7 @@ const teacherRouter = express.Router();
 const adminRouter = express.Router();
 
 function teacherIdFrom(req) {
-  return String((req.user && req.user.teacherId) || '').trim();
+  return String((req.teacher && req.teacher.teacherId) || (req.user && req.user.teacherId) || '').trim();
 }
 
 function adminName(req) {

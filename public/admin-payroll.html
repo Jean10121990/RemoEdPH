@@ -606,7 +606,7 @@
                             
                             return `
                                 <tr>
-                                    <td>${payment.teacherEmail || payment.teacherUsername || 'N/A'}</td>
+                                    <td style="color:#111;font-weight:600;">${payment.teacherName || payment.teacherEmail || payment.teacherUsername || 'N/A'}</td>
                                     <td>${payment.period || payment.duration || 'N/A'}${masked ? '<br><span style="font-size:0.75rem;color:#94a3b8;">MariBank ' + masked + '</span>' : ''}</td>
                                     <td>${payment.issueDate ? new Date(payment.issueDate).toLocaleDateString('en-US', { 
                                         month: 'short', 

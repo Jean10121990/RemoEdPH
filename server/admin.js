@@ -4278,16 +4278,10 @@ router.post('/payroll/complete', async (req, res) => {
     if (!isWithdrawRequested(payment.status)) {
       return res.status(400).json({
         success: false,
-        message: 'Only WITHDRAWAL_REQUESTED payments can be marked completed.',
+        message: 'Only a teacher withdrawal request can be marked completed.',
       });
     }
-    const { pendingBlocksComplete, syncPaidFromPayment } = require('./services/teacherPayoutService');
-    if (await pendingBlocksComplete(paymentId)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Approve this withdrawal on Teacher Payouts before marking it paid.',
-      });
-    }
+    const { syncPaidFromPayment } = require('./services/teacherPayoutService');
     payment.status = 'COMPLETED';
     payment.completedAt = new Date();
     payment.paymentStatus = 'Completed';
