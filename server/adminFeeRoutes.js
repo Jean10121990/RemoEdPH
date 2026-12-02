@@ -26,10 +26,9 @@ const {
   isWithdrawRequested,
   isCompleted,
   uiLifecycleLabel,
-  validateMariBankWithdrawBody,
   validateWithdrawAmount,
   sendWithdrawalEmailToAccounting,
-  ALLOWED_BANK,
+  parsePayoutQr,
 } = require('./services/payrollWithdrawService');
 
 const router = express.Router();
@@ -704,15 +703,21 @@ router.post('/dispense', async (req, res) => {
 
 /**
  * Admin self-serve MariBank withdraw for a disbursed AdminPayout.
- * Body: { payoutId, accountName, accountNumber }
+ * Body: { payoutId, accountName, methodType, qrCode }
  */
 router.post('/withdraw', async (req, res) => {
   try {
     const mongoose = require('mongoose');
     const payoutId = String(req.body.payoutId || req.body.id || '').trim();
-    const validated = validateMariBankWithdrawBody(req.body);
-    if (!validated.ok) {
-      return res.status(400).json({ success: false, message: validated.message });
+    const accountName = String(req.body.accountName || '').trim();
+    const methodType = String(req.body.methodType || req.body.bankName || 'MARIBANK').toUpperCase();
+    const channel = methodType === 'WISE' ? 'Wise' : 'MariBank';
+    const qr = parsePayoutQr(req.body.qrCode || req.body.qrDataUrl);
+    if (accountName.length < 2) {
+      return res.status(400).json({ success: false, message: 'Enter the account holder name.' });
+    }
+    if (!qr.ok) {
+      return res.status(400).json({ success: false, message: qr.message });
     }
     if (!payoutId || !mongoose.Types.ObjectId.isValid(payoutId)) {
       return res.status(400).json({ success: false, message: 'payoutId is required' });
@@ -745,9 +750,9 @@ router.post('/withdraw', async (req, res) => {
     payout.status = 'withdrawal_requested';
     payout.withdrawalRequestedAt = now;
     payout.payoutReference = {
-      bankName: ALLOWED_BANK,
-      accountName: validated.accountName,
-      maskedAccountNumber: validated.maskedAccountNumber,
+      bankName: channel,
+      accountName: '',
+      maskedAccountNumber: '',
     };
     payout.notes = [payout.notes, `Withdrawal requested ${now.toISOString()}`].filter(Boolean).join('\n').slice(0, 2000);
     await payout.save();
@@ -758,21 +763,31 @@ router.post('/withdraw', async (req, res) => {
       .select('username email firstName lastName adminRole')
       .lean();
 
-    await sendWithdrawalEmailToAccounting({
+    const mailed = await sendWithdrawalEmailToAccounting({
       roleLabel: 'Admin',
       displayName: adminDisplayName(admin || { username }),
       username,
       email: (admin && admin.email) || '',
       amount: payout.totalAmount,
       periodLabel: payout.periodKey,
-      bankName: ALLOWED_BANK,
-      accountName: validated.accountName,
-      accountNumber: validated.accountNumber,
+      bankName: channel,
+      accountName,
+      qrDataUrl: req.body.qrCode || req.body.qrDataUrl,
     });
+    if (!mailed || !mailed.success) {
+      payout.status = 'disbursed';
+      payout.withdrawalRequestedAt = null;
+      payout.payoutReference = { bankName: '', accountName: '', maskedAccountNumber: '' };
+      await payout.save();
+      return res.status(502).json({
+        success: false,
+        message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
+      });
+    }
 
     res.json({
       success: true,
-      message: `Withdrawal request submitted for ${ALLOWED_BANK}. Accounting will process your funds shortly.`,
+      message: 'Withdrawal request emailed to support@remoedph.com with your QR code.',
       payoutId: String(payout._id),
       status: payout.status,
     });

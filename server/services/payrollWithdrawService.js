@@ -124,8 +124,36 @@ function peso(n) {
   return '₱' + (Number(n) || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** One-time payout QR from the withdraw form. Not stored. */
+function parsePayoutQr(dataUrl) {
+  const raw = String(dataUrl || '').trim();
+  const match = raw.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return { ok: false, message: 'Upload a PNG, JPG, or WEBP QR code.' };
+  const b64 = match[2].replace(/\s+/g, '');
+  if (b64.length < 32 || b64.length > 2_200_000) {
+    return { ok: false, message: 'QR image is too large. Use a photo under 5MB.' };
+  }
+  let buffer;
+  try {
+    buffer = Buffer.from(b64, 'base64');
+  } catch (_err) {
+    return { ok: false, message: 'Upload a PNG, JPG, or WEBP QR code.' };
+  }
+  if (!buffer.length || buffer.length > 1_600_000) {
+    return { ok: false, message: 'QR image is too large. Use a photo under 5MB.' };
+  }
+  const kind = match[1].toLowerCase() === 'jpg' ? 'jpeg' : match[1].toLowerCase();
+  const ext = kind === 'jpeg' ? 'jpg' : kind;
+  return {
+    ok: true,
+    contentType: 'image/' + kind,
+    filename: 'payout-qr.' + ext,
+    buffer,
+  };
+}
+
 /**
- * Email full (unmasked) bank details to Accounting. Failures are logged, not thrown soft.
+ * Email the withdrawal to Accounting, including the QR image. The image is not stored.
  */
 async function sendWithdrawalEmailToAccounting(payload) {
   const {
@@ -137,12 +165,17 @@ async function sendWithdrawalEmailToAccounting(payload) {
     periodLabel,
     bankName,
     accountName,
-    accountNumber,
+    qrDataUrl,
   } = payload || {};
 
+  const qr = parsePayoutQr(qrDataUrl);
+  if (!qr.ok) return { success: false, error: qr.message };
+
+  const channel = bankName || ALLOWED_BANK;
   const subject = `Payroll withdrawal — ${roleLabel || 'Payee'} ${displayName || username || ''} — ${peso(amount)}`;
   const text = [
-    'A MariBank withdrawal was requested on RemoEd PH.',
+    'A payout withdrawal was requested on RemoEd PH.',
+    'The QR code is attached to this email. It is not stored on RemoEd.',
     '',
     `Role: ${roleLabel || ''}`,
     `Name: ${displayName || ''}`,
@@ -150,18 +183,17 @@ async function sendWithdrawalEmailToAccounting(payload) {
     `Email: ${email || ''}`,
     `Period: ${periodLabel || ''}`,
     `Amount: ${peso(amount)}`,
-    `Bank: ${bankName || ALLOWED_BANK}`,
+    `Channel: ${channel}`,
     `Account name: ${accountName || ''}`,
-    `Account / mobile (FULL): ${accountNumber || ''}`,
     '',
-    'Process the MariBank transfer, then Mark Completed in Accounting Hub.',
-    `Open MariBank: ${MARIBANK_OPEN_URL}`,
+    'Scan the attached QR, send the transfer, then Mark Completed in Accounting Hub.',
   ].join('\n');
 
   const html = `
     <div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#0f172a;">
-      <h2 style="margin:0 0 12px;">MariBank payroll withdrawal</h2>
-      <p>A payee submitted a withdrawal request. Full account details below (not stored on RemoEd servers).</p>
+      <h2 style="margin:0 0 12px;">Payout withdrawal</h2>
+      <p>Scan this QR code to send the payout. RemoEd does not keep the image.</p>
+      <p><img src="cid:${esc(qr.filename)}" alt="Payout QR code" style="width:220px;height:auto;border:1px solid #e2e8f0;border-radius:8px;"></p>
       <table style="border-collapse:collapse;width:100%;max-width:520px;">
         <tr><td style="padding:6px 0;color:#64748b;">Role</td><td style="padding:6px 0;font-weight:600;">${esc(roleLabel)}</td></tr>
         <tr><td style="padding:6px 0;color:#64748b;">Name</td><td style="padding:6px 0;font-weight:600;">${esc(displayName)}</td></tr>
@@ -169,19 +201,26 @@ async function sendWithdrawalEmailToAccounting(payload) {
         <tr><td style="padding:6px 0;color:#64748b;">Email</td><td style="padding:6px 0;">${esc(email)}</td></tr>
         <tr><td style="padding:6px 0;color:#64748b;">Period</td><td style="padding:6px 0;">${esc(periodLabel)}</td></tr>
         <tr><td style="padding:6px 0;color:#64748b;">Amount</td><td style="padding:6px 0;font-weight:700;color:#15803d;">${esc(peso(amount))}</td></tr>
-        <tr><td style="padding:6px 0;color:#64748b;">Bank</td><td style="padding:6px 0;">${esc(bankName || ALLOWED_BANK)}</td></tr>
+        <tr><td style="padding:6px 0;color:#64748b;">Channel</td><td style="padding:6px 0;">${esc(channel)}</td></tr>
         <tr><td style="padding:6px 0;color:#64748b;">Account name</td><td style="padding:6px 0;">${esc(accountName)}</td></tr>
-        <tr><td style="padding:6px 0;color:#64748b;">Account / mobile</td><td style="padding:6px 0;font-family:monospace;font-weight:700;">${esc(accountNumber)}</td></tr>
       </table>
       <p style="margin-top:16px;">After transferring, open Accounting Hub → Payment History → <strong>Mark Completed</strong>.</p>
-      <p><a href="${MARIBANK_OPEN_URL}" target="_blank" rel="noopener noreferrer">Open MariBank</a></p>
     </div>
   `;
 
   try {
     const emailService = require('../emailService');
     if (typeof emailService.sendRawEmail === 'function') {
-      return await emailService.sendRawEmail(ACCOUNTING_PAYOUT_EMAIL, subject, html, text);
+      return await emailService.sendRawEmail(ACCOUNTING_PAYOUT_EMAIL, subject, html, text, {
+        attachments: [
+          {
+            filename: qr.filename,
+            content: qr.buffer,
+            contentType: qr.contentType,
+            cid: qr.filename,
+          },
+        ],
+      });
     }
     console.warn('sendRawEmail not available on emailService');
     return { success: false, error: 'sendRawEmail missing' };
@@ -215,6 +254,7 @@ module.exports = {
   MIN_WITHDRAW_PHP,
   MAX_DAILY_WITHDRAW_PHP,
   maskAccount,
+  parsePayoutQr,
   validateMariBankWithdrawBody,
   validateWithdrawAmount,
   collectCarryForwardFromHistory,

@@ -5176,18 +5176,20 @@ router.get('/payment-history', verifyToken, requireTeacher, async (req, res) => 
 /**
  * POST /api/teacher/payroll/withdraw
  * Teacher withdraw for a released cut-off. Starts as Pending Admin Approval.
- * Body: { paymentId, accountName, accountNumber }
+ * Body: { paymentId, accountName, methodType, qrCode }
  */
 router.post('/payroll/withdraw', verifyToken, requireTeacher, async (req, res) => {
   try {
     const paymentId = String(req.body.paymentId || req.body.id || '').trim();
     const { requestWithdraw } = require('./services/teacherPayoutService');
+    const methodType = String(req.body.methodType || req.body.bankName || 'MARIBANK').toUpperCase();
     const result = await requestWithdraw({
-      teacherId: req.user.teacherId,
+      teacherId: (req.teacher && req.teacher.teacherId) || req.user.teacherId,
       paymentId,
-      methodType: 'MARIBANK',
-      accountHolderName: req.body.accountName,
-      accountNumber: req.body.accountNumber,
+      methodType: methodType === 'WISE' ? 'WISE' : 'MARIBANK',
+      targetCurrency: req.body.targetCurrency,
+      accountHolderName: req.body.accountName || req.body.accountHolderName,
+      qrCode: req.body.qrCode || req.body.qrDataUrl,
     });
     if (!result.ok) {
       return res.status(result.status || 400).json({

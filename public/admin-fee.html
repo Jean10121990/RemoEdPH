@@ -110,7 +110,7 @@
     <div class="remoed-main">
         <div id="admin-sidebar-root"></div>
         <script src="js/admin-session.js"></script>
-        <script src="js/payroll-withdraw-modal.js?v=3"></script>
+        <script src="js/payroll-withdraw-modal.js?v=4"></script>
         <script src="js/admin-page-header.js?v=pop-1"></script>
         <script src="js/admin-sidebar.js?v=app-shell-18"></script>
         <script>AdminSidebar.render('admin-sidebar-root', 'admin-fee');</script>
@@ -143,7 +143,7 @@
                     </div>
                     <div class="af-card">
                         <h2>How payout works</h2>
-                        <p class="af-muted" id="af-how">2% of student subscription sales in the selected bi-monthly cutoff when you timed in every Monday to Friday of the cutoff and worked at least 6 hours each day. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Full account details are emailed to Accounting — only a masked reference is stored.</p>
+                        <p class="af-muted" id="af-how">2% of student subscription sales in the selected bi-monthly cutoff when you timed in every Monday to Friday of the cutoff and worked at least 6 hours each day. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Upload a MariBank or Wise QR. It is emailed to support and is not saved.</p>
                         <p class="af-note">Need MariBank? <a href="https://maribank.ph/c/earnfreemoney?referralCode=KB740303" target="_blank" rel="noopener noreferrer">Open MariBank</a>.</p>
                     </div>
                 </div>
@@ -326,8 +326,8 @@
             ? 'Clock in/out from the <strong>top header Time In</strong> control or the Admin Dashboard. A Monday to Friday counts after Time Out when you have worked at least <strong>' + esc(d.dailyRequiredHours || 3) + ' hours</strong>. That day pays <strong>₱' + esc(d.dailyRate || 350) + '</strong>.'
             : 'Clock in/out from the <strong>top header Time In</strong> control or the Admin Dashboard. Time in every <strong>Monday to Friday</strong> in this period and work at least <strong>6 hours</strong> each day to unlock the 2% fee.';
         document.getElementById('af-how').innerHTML = daily
-            ? 'Employee daily rate of <strong>₱' + esc(d.dailyRate || 350) + '</strong> for each Monday to Friday with at least <strong>' + esc(d.dailyRequiredHours || 3) + ' hours</strong>. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Full account details are emailed to Accounting — only a masked reference is stored.'
-            : '2% of student subscription sales in the selected bi-monthly cutoff when you timed in every Monday to Friday of the cutoff and worked at least 6 hours each day. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Full account details are emailed to Accounting — only a masked reference is stored.';
+            ? 'Employee daily rate of <strong>₱' + esc(d.dailyRate || 350) + '</strong> for each Monday to Friday with at least <strong>' + esc(d.dailyRequiredHours || 3) + ' hours</strong>. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Upload a MariBank or Wise QR. It is emailed to support and is not saved.'
+            : '2% of student subscription sales in the selected bi-monthly cutoff when you timed in every Monday to Friday of the cutoff and worked at least 6 hours each day. Accounting <strong>Dispense</strong> releases funds; then use <strong>Withdraw (MariBank)</strong>. Upload a MariBank or Wise QR. It is emailed to support and is not saved.';
         document.getElementById('af-share').textContent = daily
             ? peso(d.estimatedPayout) + ' · ' + (d.paidDays || 0) + ' day' + ((d.paidDays || 0) === 1 ? '' : 's')
             : peso(d.adminShareAmount);

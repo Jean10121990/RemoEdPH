@@ -47,17 +47,16 @@
     root.innerHTML =
       '<div class="pw-panel" id="pw-panel">' +
       '<h3 class="pw-title">Withdraw earnings</h3>' +
-      '<p class="pw-note">Your MariBank details are used for this payout only. RemoEd stores a <strong>masked</strong> reference; Accounting receives full details by email. Minimum withdraw is ₱100; daily MariBank limit is ₱50,000. Amounts not withdrawn roll to the next cut-off.</p>' +
+      '<p class="pw-note">Upload the MariBank or Wise QR for this payout. It is emailed to support@remoedph.com and is not saved. Minimum withdraw is ₱100.</p>' +
       '<form id="pw-form">' +
       '<input type="hidden" id="pw-record-id" value="">' +
-      '<div class="pw-field"><label for="pw-bank">Payout method</label>' +
-      '<select id="pw-bank" required><option value="MariBank" selected>MariBank (Free Instant Transfer)</option></select>' +
-      '<div class="pw-hint">RemoEd PH processes all payroll payouts via MariBank. ' +
-      '<a class="pw-link" href="' + MARIBANK_OPEN_URL + '" target="_blank" rel="noopener noreferrer">Open MariBank</a></div></div>' +
+      '<div class="pw-field"><label for="pw-bank">Receiving option</label>' +
+      '<select id="pw-bank" required><option value="MARIBANK" selected>MariBank</option><option value="WISE">Wise</option></select></div>' +
       '<div class="pw-field"><label for="pw-account-name">Account holder name</label>' +
-      '<input type="text" id="pw-account-name" placeholder="e.g. Juan De La Cruz" required autocomplete="name"></div>' +
-      '<div class="pw-field"><label for="pw-account-number">MariBank account number or mobile no.</label>' +
-      '<input type="text" id="pw-account-number" placeholder="e.g. 0917XXXXXXX or Account No." required autocomplete="off"></div>' +
+      '<input type="text" id="pw-account-name" required autocomplete="name"></div>' +
+      '<div class="pw-field"><label for="pw-qr">QR code</label>' +
+      '<input type="file" id="pw-qr" accept="image/png,image/jpeg,image/webp" required>' +
+      '<img id="pw-qr-preview" alt="QR preview" style="display:none;width:140px;height:auto;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px;"></div>' +
       '<div class="pw-amount"><span>Total payout</span><strong id="pw-amount">₱0.00</strong></div>' +
       '<p class="pw-limit-note" id="pw-limit-note" hidden style="display:none;margin:0 0 12px;padding:8px 10px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;color:#9a3412;font-size:0.8rem;line-height:1.4;">' +
       'Note: MariBank maximum daily withdrawal limit is up to ₱50,000. Your payout exceeds this limit, so you may need more than one day (or split transfers) to complete withdrawal.' +
@@ -125,8 +124,20 @@
       submitBtn.textContent = belowMin ? 'Below ₱100 minimum' : 'Confirm & Withdraw';
     }
     document.getElementById('pw-account-name').value = '';
-    document.getElementById('pw-account-number').value = '';
-    document.getElementById('pw-bank').value = 'MariBank';
+    document.getElementById('pw-bank').value = 'MARIBANK';
+    var qrInput = document.getElementById('pw-qr');
+    var qrPreview = document.getElementById('pw-qr-preview');
+    if (qrInput) qrInput.value = '';
+    if (qrPreview) qrPreview.style.display = 'none';
+    if (qrInput && !qrInput.dataset.bound) {
+      qrInput.dataset.bound = '1';
+      qrInput.addEventListener('change', function () {
+        var file = qrInput.files && qrInput.files[0];
+        if (!file) { qrPreview.style.display = 'none'; return; }
+        qrPreview.src = URL.createObjectURL(file);
+        qrPreview.style.display = 'block';
+      });
+    }
     document.getElementById(ROOT_ID).classList.add('open');
   }
 
@@ -134,16 +145,48 @@
     var root = document.getElementById(ROOT_ID);
     if (root) root.classList.remove('open');
     var name = document.getElementById('pw-account-name');
-    var num = document.getElementById('pw-account-number');
+    var qrInput = document.getElementById('pw-qr');
+    var qrPreview = document.getElementById('pw-qr-preview');
     if (name) name.value = '';
-    if (num) num.value = '';
+    if (qrInput) qrInput.value = '';
+    if (qrPreview) qrPreview.style.display = 'none';
+  }
+
+  function fileToQrDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error('Upload your QR code.'));
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) === -1) {
+        return reject(new Error('Upload a PNG, JPG, or WEBP QR code.'));
+      }
+      if (file.size > 5 * 1024 * 1024) return reject(new Error('QR image is too large (max 5MB).'));
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Could not read the image.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('That file is not a valid image.')); };
+        img.onload = function () {
+          var scale = Math.min(1, 800 / Math.max(img.width, img.height));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   async function onSubmit(e) {
     e.preventDefault();
     var btn = document.getElementById('pw-submit');
     var accountName = (document.getElementById('pw-account-name').value || '').trim();
-    var accountNumber = (document.getElementById('pw-account-number').value || '').replace(/\s+/g, '').trim();
+    var methodType = document.getElementById('pw-bank').value || 'MARIBANK';
+    var qrFile = document.getElementById('pw-qr').files && document.getElementById('pw-qr').files[0];
     if (!state.submitUrl || !state.recordId) {
       alert('Missing payout record.');
       return;
@@ -158,8 +201,12 @@
       );
       return;
     }
-    if (!accountName || !accountNumber) {
-      alert('Account name and MariBank account/mobile are required.');
+    if (accountName.length < 2) {
+      alert('Enter the account holder name.');
+      return;
+    }
+    if (!qrFile) {
+      alert('Upload your QR code.');
       return;
     }
     var token = state.getToken ? state.getToken() : '';
@@ -169,10 +216,20 @@
     }
     btn.disabled = true;
     btn.textContent = 'Processing…';
+    var qrCode;
+    try {
+      qrCode = await fileToQrDataUrl(qrFile);
+    } catch (qrErr) {
+      alert(qrErr.message || 'Upload your QR code.');
+      btn.disabled = false;
+      btn.textContent = 'Confirm & Withdraw';
+      return;
+    }
     var body = {
-      bankName: 'MariBank',
+      bankName: methodType === 'WISE' ? 'Wise' : 'MariBank',
+      methodType: methodType,
       accountName: accountName,
-      accountNumber: accountNumber,
+      qrCode: qrCode,
     };
     body[state.idField] = state.recordId;
 

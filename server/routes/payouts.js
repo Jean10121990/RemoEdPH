@@ -92,8 +92,7 @@ teacherRouter.post('/withdraw', verifyToken, requireTeacher, async (req, res) =>
     methodType: body.methodType,
     targetCurrency: body.targetCurrency,
     accountHolderName: body.accountHolderName || body.accountName,
-    accountNumber: body.accountNumber,
-    recipientId: body.recipientId,
+    qrCode: body.qrCode || body.qrDataUrl,
   });
   if (!result.ok) return res.status(result.status || 400).json({ success: false, message: result.message, code: result.code });
   try {

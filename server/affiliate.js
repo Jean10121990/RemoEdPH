@@ -428,23 +428,21 @@ router.post('/withdraw', verifyToken, requireAffiliate, async (req, res) => {
     const amount = Math.round(Number(req.body && req.body.amountPhp) * 100) / 100;
     const method = String((req.body && req.body.method) || '').toLowerCase();
     const accountName = String((req.body && req.body.accountName) || '').trim();
-    const accountNumber = String((req.body && req.body.accountNumber) || '').trim();
-    const bankName = String((req.body && req.body.bankName) || '').trim();
+    const qrCode = String((req.body && req.body.qrCode) || '');
     if (!Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Enter an amount greater than 0' });
     }
-    if (method !== 'gcash' && method !== 'bank') {
-      return res.status(400).json({ success: false, message: 'Choose GCash or bank' });
+    const channel = method === 'wise' ? 'Wise' : method === 'maribank' ? 'MariBank' : method === 'gcash' ? 'GCash' : method === 'bank' ? 'Bank' : '';
+    if (!channel) {
+      return res.status(400).json({ success: false, message: 'Choose MariBank or Wise' });
     }
-    const qrCode = String((req.body && req.body.qrCode) || '');
-    if (!accountName) {
+    if (accountName.length < 2) {
       return res.status(400).json({ success: false, message: 'Account name is required' });
     }
-    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(qrCode)) {
-      return res.status(400).json({ success: false, message: 'Please upload a valid QR code image.' });
-    }
-    if (qrCode.length > 3 * 1024 * 1024) {
-      return res.status(400).json({ success: false, message: 'QR image is too large.' });
+    const { parsePayoutQr } = require('./services/payrollWithdrawService');
+    const qr = parsePayoutQr(qrCode);
+    if (!qr.ok) {
+      return res.status(400).json({ success: false, message: qr.message });
     }
     const balance = await affiliateBalancePhp(affiliate);
     if (amount > balance.availablePhp) {
@@ -456,32 +454,40 @@ router.post('/withdraw', verifyToken, requireAffiliate, async (req, res) => {
     }
     const payoutDate = nextAffiliatePayoutDate();
     affiliate.payoutMethod = method;
-    affiliate.payoutAccountName = accountName;
-    affiliate.payoutAccountNumber = accountNumber;
-    affiliate.payoutBankName = method === 'bank' ? bankName : 'GCash';
+    affiliate.payoutAccountName = '';
+    affiliate.payoutAccountNumber = '';
+    affiliate.payoutBankName = '';
     affiliate.withdrawals.push({
       amountPhp: amount,
       method,
       accountName,
-      accountNumber,
-      bankName: method === 'bank' ? bankName : 'GCash',
+      accountNumber: '',
+      bankName: channel,
       qrCode,
       status: 'requested',
       requestedAt: new Date(),
       payoutDate,
     });
     await affiliate.save();
-    await sendWithdrawalEmailToAccounting({
+    const mailed = await sendWithdrawalEmailToAccounting({
       roleLabel: 'Affiliate',
       displayName: affiliate.name,
       username: affiliate.username,
       email: affiliate.email,
       amount,
       periodLabel: payoutDate,
-      bankName: method === 'bank' ? bankName : 'GCash',
+      bankName: channel,
       accountName,
-      accountNumber,
+      qrDataUrl: qrCode,
     });
+    if (!mailed || !mailed.success) {
+      affiliate.withdrawals.pop();
+      await affiliate.save();
+      return res.status(502).json({
+        success: false,
+        message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
+      });
+    }
     res.json({ success: true, nextPayoutDate: payoutDate, availablePhp: balance.availablePhp - amount });
   } catch (err) {
     console.error('Affiliate withdraw error:', err);

@@ -9,6 +9,7 @@ const {
   isWithdrawRequested,
   validateWithdrawAmount,
   sendWithdrawalEmailToAccounting,
+  parsePayoutQr,
   MIN_WITHDRAW_PHP,
 } = require('./payrollWithdrawService');
 
@@ -251,17 +252,16 @@ async function requestWithdraw(input) {
   let feePhp = 0;
   let rate = null;
   let net = amountCheck.amount;
-  let accountForEmail = '';
-  let accountName = String(input.accountHolderName || input.accountName || '').trim();
-  let wiseAccountNumber = '';
+  const accountName = String(input.accountHolderName || input.accountName || '').trim();
+  const qr = parsePayoutQr(input.qrCode || input.qrDataUrl);
+  if (accountName.length < 2) {
+    return { ok: false, status: 400, message: 'Enter the account holder name.' };
+  }
+  if (!qr.ok) return { ok: false, status: 400, message: qr.message };
 
   if (methodType === 'WISE') {
     targetCurrency = currencyOk(input.targetCurrency);
-    if (!targetCurrency) return { ok: false, status: 400, message: 'Choose a supported Wise currency.' };
-    wiseAccountNumber = String(input.wiseAccountNumber || input.recipientId || '').replace(/\s+/g, '').trim();
-    if (wiseAccountNumber.length < 4) {
-      return { ok: false, status: 400, message: 'Enter the Wise account number for this withdrawal.' };
-    }
+    if (!targetCurrency) return { ok: false, status: 400, message: 'Choose the currency you receive.' };
     const quoted = await wiseQuote(targetCurrency, amountCheck.amount);
     if (quoted.ok) {
       quote = quoted.quote;
@@ -269,12 +269,6 @@ async function requestWithdraw(input) {
       rate = quote.rate;
       net = quote.netTargetAmount;
     }
-  } else {
-    const rawNumber = String(input.accountNumber || '').replace(/\s+/g, '');
-    if (rawNumber.length < 6 || accountName.length < 2) {
-      return { ok: false, status: 400, message: 'Enter the account holder name and MariBank account number for this withdrawal.' };
-    }
-    accountForEmail = rawNumber;
   }
 
   const now = new Date();
@@ -318,44 +312,33 @@ async function requestWithdraw(input) {
   await teacher.save();
 
   const periodLabel = picked.rows.map((row) => row.duration).filter(Boolean).join(', ');
-  if (methodType === 'MARIBANK') {
-    await sendWithdrawalEmailToAccounting({
-      roleLabel: 'Teacher',
-      displayName: displayName(teacher),
-      username: teacher.username || teacherId,
-      email: teacher.email || '',
-      amount: amountCheck.amount,
-      periodLabel,
-      bankName: 'MariBank',
-      accountName,
-      accountNumber: accountForEmail,
+  const mailed = await sendWithdrawalEmailToAccounting({
+    roleLabel: 'Teacher',
+    displayName: displayName(teacher),
+    username: teacher.username || teacherId,
+    email: teacher.email || '',
+    amount: amountCheck.amount,
+    periodLabel,
+    bankName: methodType === 'WISE' ? 'Wise' : 'MariBank',
+    accountName,
+    qrDataUrl: input.qrCode || input.qrDataUrl,
+  });
+  if (!mailed || !mailed.success) {
+    picked.rows.forEach((row) => {
+      row.status = 'DISBURSED';
+      row.withdrawalRequestedAt = null;
+      row.payoutReference = { bankName: '', accountName: '', maskedAccountNumber: '' };
     });
-  } else {
-    try {
-      const emailService = require('../emailService');
-      const text = [
-        'A Wise withdrawal was requested on RemoEd PH.',
-        'Teacher: ' + displayName(teacher),
-        'Username: ' + (teacher.username || teacherId),
-        'Email: ' + (teacher.email || ''),
-        'Period: ' + periodLabel,
-        'Gross PHP: ' + amountCheck.amount,
-        'Currency: ' + targetCurrency,
-        'Fee PHP: ' + (quote ? feePhp : 'live quote not available'),
-        'Estimated net: ' + (quote ? net : 'support sends the transfer'),
-        'Wise account number: ' + wiseAccountNumber,
-        'Send the transfer, then Mark Completed in Accounting Hub → Payment History.',
-        'This email does not complete the payout.',
-      ].join('\n');
-      if (typeof emailService.sendRawEmail === 'function') {
-        await emailService.sendRawEmail(
-          process.env.ACCOUNTING_PAYOUT_EMAIL || 'support@remoedph.com',
-          'Wise withdrawal pending — ' + displayName(teacher),
-          '<p>A Wise withdrawal is pending admin approval. The teacher pays the transfer fee.</p><pre>' + text.replace(/[&<>]/g, '') + '</pre>',
-          text
-        );
-      }
-    } catch (_err) { /* email is a notice, not the approval */ }
+    await WithdrawalRequest.deleteOne({ _id: request._id });
+    await LedgerTransaction.deleteOne({ withdrawalId: request._id, type: 'RESERVE' });
+    teacher.markModified('paymentHistory');
+    await refreshBalances(teacher);
+    await teacher.save();
+    return {
+      ok: false,
+      status: 502,
+      message: 'Could not email the QR code to support. Nothing was submitted. Try again.',
+    };
   }
 
   return {

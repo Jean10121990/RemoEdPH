@@ -46,7 +46,7 @@
       '<p id="tp-balance" style="margin:0 0 8px;font-weight:700;color:#166534;"></p>' +
       '<p id="tp-policy" style="margin:0 0 12px;font-size:.85rem;color:#334155;line-height:1.4;"></p>' +
       '<label>Receiving option</label><select id="tp-method" style="width:100%;margin:4px 0 10px;padding:8px;"></select>' +
-      '<div id="tp-mari"></div><div id="tp-wise" hidden></div>' +
+      '<div id="tp-mari"></div><div id="tp-wise" hidden></div><div id="tp-qr"></div>' +
       '<p id="tp-quote" style="font-size:.9rem;color:#0f172a;"></p>' +
       '<p id="tp-msg" style="min-height:1.2em;font-weight:700;"></p>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
@@ -60,11 +60,39 @@
 
   function paintMethod() {
     var method = document.getElementById('tp-method').value;
-    document.getElementById('tp-mari').hidden = method !== 'MARIBANK';
     document.getElementById('tp-wise').hidden = method !== 'WISE';
-    document.getElementById('tp-quote').textContent = method === 'MARIBANK'
-      ? 'MariBank pays in PHP. Local transfer fee shown here: ₱0.00. You still wait for admin approval.'
-      : '';
+    document.getElementById('tp-quote').textContent = method === 'WISE'
+      ? 'Upload the Wise QR for this withdrawal. It is emailed to support and is not saved.'
+      : 'Upload the MariBank QR for this withdrawal. It is emailed to support and is not saved.';
+  }
+
+  function fileToQrDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error('Upload your QR code.'));
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) === -1) {
+        return reject(new Error('Upload a PNG, JPG, or WEBP QR code.'));
+      }
+      if (file.size > 5 * 1024 * 1024) return reject(new Error('QR image is too large (max 5MB).'));
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Could not read the image.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('That file is not a valid image.')); };
+        img.onload = function () {
+          var scale = Math.min(1, 800 / Math.max(img.width, img.height));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   async function loadQuote() {
@@ -96,16 +124,23 @@
     root.style.display = 'flex';
     await api('/api/payouts/config');
     document.getElementById('tp-balance').textContent = 'Available balance: ' + peso(current.amount);
-    document.getElementById('tp-policy').textContent = 'Choose MariBank or Wise for this withdrawal. Account details are sent to support@remoedph.com and are not saved.';
-    document.getElementById('tp-method').innerHTML = '<option value="MARIBANK">MariBank (PHP)</option><option value="WISE">Wise</option>';
+    document.getElementById('tp-policy').textContent = 'Choose MariBank or Wise and upload that QR code. It is emailed to support@remoedph.com and is not saved.';
+    document.getElementById('tp-method').innerHTML = '<option value="MARIBANK">MariBank</option><option value="WISE">Wise</option>';
     document.getElementById('tp-method').value = 'MARIBANK';
-    document.getElementById('tp-mari').innerHTML = '<label>Account holder name</label><input id="tp-name" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">' +
-      '<label>MariBank account or mobile</label><input id="tp-account" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">';
+    document.getElementById('tp-mari').innerHTML = '<label>Account holder name</label><input id="tp-name" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">';
+    document.getElementById('tp-qr').innerHTML = '<label>QR code</label><input id="tp-qr-file" type="file" accept="image/png,image/jpeg,image/webp" style="width:100%;margin:4px 0 8px;">' +
+      '<img id="tp-qr-preview" alt="QR preview" style="display:none;width:140px;height:auto;border:1px solid #e2e8f0;border-radius:8px;">';
+    document.getElementById('tp-qr-file').onchange = function () {
+      var file = this.files && this.files[0];
+      var preview = document.getElementById('tp-qr-preview');
+      if (!file) { preview.style.display = 'none'; return; }
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = 'block';
+    };
     document.getElementById('tp-wise').innerHTML = '<label>Currency you receive</label><select id="tp-currency" style="width:100%;margin:4px 0 8px;padding:8px;">' +
       CURRENCIES.map(function (code) {
         return '<option value="' + code + '"' + (code === 'PHP' ? ' selected' : '') + '>' + code + '</option>';
-      }).join('') + '</select>' +
-      '<label>Wise account number</label><input id="tp-wise-account" style="width:100%;margin:4px 0 8px;padding:8px;" autocomplete="off">';
+      }).join('') + '</select>';
     document.getElementById('tp-msg').textContent = '';
     document.getElementById('tp-submit').disabled = false;
     paintMethod();
@@ -125,14 +160,11 @@
       paymentId: current.paymentId,
       methodType: method
     };
-    if (method === 'MARIBANK') {
-      body.accountHolderName = document.getElementById('tp-name').value;
-      body.accountNumber = document.getElementById('tp-account').value;
-    } else {
-      body.targetCurrency = document.getElementById('tp-currency').value;
-      body.wiseAccountNumber = document.getElementById('tp-wise-account').value;
-    }
+    body.accountHolderName = document.getElementById('tp-name').value;
+    if (method === 'WISE') body.targetCurrency = document.getElementById('tp-currency').value;
     try {
+      var qrFile = document.getElementById('tp-qr-file').files && document.getElementById('tp-qr-file').files[0];
+      body.qrCode = await fileToQrDataUrl(qrFile);
       await api('/api/payouts/withdraw', { method: 'POST', body: JSON.stringify(body) });
       msg.style.color = '#166534';
       msg.textContent = 'Request sent to support@remoedph.com. It stays pending until an admin marks it complete.';

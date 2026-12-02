@@ -756,6 +756,14 @@ async function sendEmailViaMailgun(to, subject, html, text) {
   form.append('text', text);
   form.append('html', html);
   if (extras.replyTo) form.append('h:Reply-To', extras.replyTo);
+  const files = Array.isArray(extras.attachments) ? extras.attachments : [];
+  files.forEach(function (file) {
+    if (!file || !file.content) return;
+    form.append('inline', file.content, {
+      filename: file.filename || file.cid || 'payout-qr.jpg',
+      contentType: file.contentType || 'image/jpeg',
+    });
+  });
   
   try {
     const response = await axios.post(mailgunUrl, form, {
@@ -861,7 +869,7 @@ async function sendEmail(to, template, data) {
 }
 
 /** Send arbitrary HTML/text (payroll withdrawal notices, ops alerts). */
-async function sendRawEmail(to, subject, html, text) {
+async function sendRawEmail(to, subject, html, text, extras) {
   try {
     if (!isEmailConfigured) {
       return {
@@ -872,9 +880,11 @@ async function sendRawEmail(to, subject, html, text) {
     }
     const target = String(to || '').trim();
     if (!target) return { success: false, error: 'Missing recipient' };
+    const options = extras && typeof extras === 'object' ? extras : {};
+    const attachments = Array.isArray(options.attachments) ? options.attachments : [];
 
     if (activeEmailService === 'mailgun') {
-      const result = await sendEmailViaMailgun(target, subject, html, text || '');
+      const result = await sendEmailViaMailgun(target, subject, html, text || '', { attachments });
       return result;
     }
     if (activeEmailService === 'smtp') {
@@ -887,6 +897,7 @@ async function sendRawEmail(to, subject, html, text) {
         subject: String(subject || ''),
         html: html || '',
         text: text || '',
+        attachments,
       });
       return { success: true, messageId: info.messageId };
     }
